@@ -28,7 +28,7 @@ export default function Sales() {
     >
       <Card>
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <Figure label="Milk for sale today" value={`${litres(f.available(f.today))} L`} />
+          <Figure label="Milk for sale today" value={`${litres(f.forSale(f.today))} L`} note="10 L always stays in stock" />
           <Figure label="Price per litre" value={price ? `${f.currency} ${price.price_per_litre}` : 'Not set'} tone={price ? undefined : 'danger'} />
         </View>
         {price ? (

@@ -63,6 +63,23 @@ export async function available(client: Queryable, owner: string, date: string):
   return rows[0].litres;
 }
 
+/** Litres a sale must leave in stock: kept back for calves, the house or a late customer. */
+export const SALE_RESERVE_LITRES = 10;
+
+/** Throws 409 stock_reserve unless a sale of `litres` on `date` leaves at least SALE_RESERVE_LITRES in stock. */
+export async function requireSaleStock(client: Queryable, owner: string, date: string, litres: string) {
+  await requireStock(client, owner, date, litres);
+  const can = Math.max(0, Number(await available(client, owner, date)) - SALE_RESERVE_LITRES);
+  if (Number(litres) > can) {
+    throw new HttpError(
+      409,
+      'stock_reserve',
+      `At least ${SALE_RESERVE_LITRES} L must stay in stock, so at most ${can.toFixed(2)} L can be sold for ${date}.`,
+      { available: can.toFixed(2), requested: litres, date, reserve: String(SALE_RESERVE_LITRES) },
+    );
+  }
+}
+
 /** Throws 409 insufficient_stock unless `litres` can leave stock on `date`. */
 export async function requireStock(client: Queryable, owner: string, date: string, litres: string) {
   const can = await available(client, owner, date);

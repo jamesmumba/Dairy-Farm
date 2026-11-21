@@ -9,7 +9,8 @@ import { useSyncStatus } from '../sync/engine';
 import { Chips } from '../ui/Chips';
 import { DateField } from '../ui/DateField';
 import { Notice } from '../ui/form';
-import { Card, Figure, SectionHeader } from '../ui/kit';
+import { router } from 'expo-router';
+import { Card, Figure, ListGroup, ListRow, SectionHeader } from '../ui/kit';
 import { spacing, type, useTheme } from '../ui/theme';
 
 /** A line of the statement: label (with an optional short note under it) and the amount. */
@@ -69,6 +70,9 @@ export default function FinanceSummary() {
           <DateField label="To" value={custom.to} onChange={(d) => d && setCustom((c) => ({ ...c, to: d }))} optional={false} />
         </View>
       ) : null}
+      <ListGroup>
+        <ListRow icon="calendar-today" title="Money by day" subtitle="What was made, sold and spent on one day" onPress={() => router.push('/day')} />
+      </ListGroup>
       {backwards ? <Notice tone="error">“From” is after “To”. Swap the dates to see the figures.</Notice> : null}
 
       {backwards

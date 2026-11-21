@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { audit, type DbClient, type Queryable } from './db.js';
 import { HttpError } from './http.js';
 import { CURRENCIES } from './profile.js';
-import { farmDate, insertMovement, requireStock } from './stock.js';
+import { farmDate, insertMovement, requireSaleStock } from './stock.js';
 import { decimal, pastDate, reason, text } from './validation.js';
 
 // Money is NUMERIC in the database and a decimal string in JSON. Comparisons in code use
@@ -289,7 +289,7 @@ async function insertSale(client: DbClient, owner: string, input: SaleInput, cor
   if (cents(paid) > 0 && !input.payment_method) throw new HttpError(400, 'validation_failed', 'Choose how the customer paid.', { field: 'payment_method' });
 
   const date = await farmDate(client, owner, input.sale_at);
-  await requireStock(client, owner, date, input.quantity);
+  await requireSaleStock(client, owner, date, input.quantity);
 
   const { rows } = await client.query(
     `insert into public.milk_sales (id, owner_id, customer_id, sale_at, quantity, price_per_litre, currency, total, price_id, price_source,

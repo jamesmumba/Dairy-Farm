@@ -1364,6 +1364,19 @@ async function available(client, owner, date) {
   );
   return rows[0].litres;
 }
+var SALE_RESERVE_LITRES = 10;
+async function requireSaleStock(client, owner, date, litres) {
+  await requireStock(client, owner, date, litres);
+  const can = Math.max(0, Number(await available(client, owner, date)) - SALE_RESERVE_LITRES);
+  if (Number(litres) > can) {
+    throw new HttpError(
+      409,
+      "stock_reserve",
+      `At least ${SALE_RESERVE_LITRES} L must stay in stock, so at most ${can.toFixed(2)} L can be sold for ${date}.`,
+      { available: can.toFixed(2), requested: litres, date, reserve: String(SALE_RESERVE_LITRES) }
+    );
+  }
+}
 async function requireStock(client, owner, date, litres) {
   const can = await available(client, owner, date);
   if (Number(litres) > Number(can)) {
@@ -1639,7 +1652,7 @@ async function insertSale(client, owner, input, correctsId) {
   }
   if (cents(paid) > 0 && !input.payment_method) throw new HttpError(400, "validation_failed", "Choose how the customer paid.", { field: "payment_method" });
   const date = await farmDate(client, owner, input.sale_at);
-  await requireStock(client, owner, date, input.quantity);
+  await requireSaleStock(client, owner, date, input.quantity);
   const { rows } = await client.query(
     `insert into public.milk_sales (id, owner_id, customer_id, sale_at, quantity, price_per_litre, currency, total, price_id, price_source,
        payment_method, notes, corrects_sale_id)

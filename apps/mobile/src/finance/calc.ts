@@ -209,3 +209,38 @@ export function summarize(
     partlyPaidCount: inRange.filter((e) => e.payment_status === 'partially_paid').length,
   };
 }
+
+// --- One day -----------------------------------------------------------------------------
+
+/** One farm day's money in one currency: the summary, and the sales, payments and expenses behind it. */
+export function dayMoney(
+  currency: string,
+  day: string,
+  data: { sales: Sale[]; payments: Payment[]; expenses: Expense[]; customers: Customer[] },
+  farmDate: (iso: string) => string,
+) {
+  return {
+    summary: summarize(currency, day, day, data, farmDate),
+    sales: data.sales.filter((s) => s.currency === currency && s.status === 'completed' && farmDate(s.sale_at) === day).sort((a, b) => a.sale_at.localeCompare(b.sale_at)),
+    payments: data.payments
+      .filter((p) => p.currency === currency && p.status === 'completed' && p.kind !== 'adjustment' && farmDate(p.paid_at) === day)
+      .sort((a, b) => a.paid_at.localeCompare(b.paid_at)),
+    expenses: data.expenses.filter((e) => e.currency === currency && e.status === 'active' && e.expense_date === day),
+  };
+}
+
+/** Currencies with any sale, payment or expense on a farm day, the farm's own currency first. */
+export function currenciesOn(day: string, home: string, data: { sales: Sale[]; payments: Payment[]; expenses: Expense[] }, farmDate: (iso: string) => string) {
+  const used = new Set([
+    ...data.sales.filter((s) => s.status === 'completed' && farmDate(s.sale_at) === day).map((s) => s.currency),
+    ...data.payments.filter((p) => p.status === 'completed' && farmDate(p.paid_at) === day).map((p) => p.currency),
+    ...data.expenses.filter((e) => e.status === 'active' && e.expense_date === day).map((e) => e.currency),
+  ]);
+  return [home, ...[...used].filter((c) => c !== home).sort()];
+}
+
+/** Centilitres a sale must leave in stock (10 L), as the server checks it. */
+export const SALE_RESERVE_CL = 1000;
+
+/** Centilitres that can be sold out of `stockCl`, keeping the reserve back. */
+export const sellable = (stockCl: number) => Math.max(0, stockCl - SALE_RESERVE_CL);

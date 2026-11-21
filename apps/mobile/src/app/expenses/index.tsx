@@ -28,6 +28,7 @@ export default function Expenses() {
         <Text style={{ color: t.text, ...type.display, fontVariant: ['tabular-nums'] }}>{monthTotals.length ? monthTotals.map(([cur, c]) => money(c, cur)).join(' · ') : 'Nothing yet'}</Text>
       </Card>
       <Button label="Add an expense" onPress={() => router.push('/expenses/new')} />
+      <Button label="Spending and sales day by day" variant="text" onPress={() => router.push('/day')} />
       {list.length ? (
         <ListGroup>
           {list.map((e) => {

@@ -60,7 +60,7 @@ function TodayCard({ name, today, milkToday, cows, forSale }: { name?: string | 
       </View>
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
         {figure('Milk today', milkToday, `from ${cows} cow${cows === 1 ? '' : 's'}`)}
-        {figure('For sale now', forSale, 'not under withdrawal')}
+        {figure('For sale now', forSale, '10 L kept in stock')}
       </View>
     </View>
   );
@@ -133,7 +133,7 @@ export default function Home() {
 
   return (
     <ScrollView refreshControl={<RefreshControl {...refresh} />} style={{ flex: 1, backgroundColor: t.background }} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }}>
-      <TodayCard name={account?.display_name} today={today} milkToday={L(milkDay.totalCl)} cows={milkDay.cows} forSale={`${litres(f.available(today))} L`} />
+      <TodayCard name={account?.display_name} today={today} milkToday={L(milkDay.totalCl)} cows={milkDay.cows} forSale={`${litres(f.forSale(today))} L`} />
       {syncWorthShowing ? <SyncStatus /> : null}
 
       {/* What needs the farmer today comes first, above the shortcuts. */}
@@ -264,9 +264,14 @@ export default function Home() {
         </View>
         <BarChart title="Sales per day" bars={salesBars} format={fmtMoney} height={64} max={moneyMax} />
         <BarChart title="Payments received per day" bars={payBars} format={fmtMoney} height={64} max={moneyMax} />
-        <Pressable accessibilityRole="button" onPress={() => router.push('/finance')} style={{ minHeight: minTouch - 8, justifyContent: 'center' }}>
-          <Text style={{ color: t.primary, ...type.link }}>Money summary ›</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg }}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/day')} style={{ minHeight: minTouch - 8, justifyContent: 'center' }}>
+            <Text style={{ color: t.primary, ...type.link }}>Today's money ›</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/finance')} style={{ minHeight: minTouch - 8, justifyContent: 'center' }}>
+            <Text style={{ color: t.primary, ...type.link }}>Money summary ›</Text>
+          </Pressable>
+        </View>
       </Card>
 
       <View style={{ gap: spacing.sm }}>

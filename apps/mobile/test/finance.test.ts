@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableOn, balances, ledger, likelyDuplicates, listPrice, money, reconcile, saleDue, saleTotal, summarize, toCents } from '../src/finance/calc';
+import { availableOn, balances, currenciesOn, dayMoney, ledger, likelyDuplicates, listPrice, money, reconcile, saleDue, saleTotal, sellable, summarize, toCents } from '../src/finance/calc';
 import type { Allocation, Customer, Expense, Movement, Payment, Sale } from '../src/finance/model';
 
 const day = (iso: string) => iso.slice(0, 10);
@@ -173,5 +173,39 @@ describe('financial summary', () => {
 
   it('parses negative amounts', () => {
     expect(toCents('-2.5')).toBe(-250);
+  });
+});
+
+describe('money for one day', () => {
+  const exp = (extra: Partial<Expense>): Expense =>
+    ({ id: 'e', expense_date: '2026-10-05', category: 'feed', amount: '30.00', currency: 'ZMW', payee: null, payment_method: 'cash', payment_status: 'paid', receipt_path: null, notes: null, status: 'active', void_reason: null, version: 1, ...extra }) as Expense;
+  const data = {
+    sales: [sale(), sale({ id: 's2', sale_at: '2026-10-06T08:00:00Z' }), sale({ id: 's3', status: 'voided' })],
+    payments: [payment(), payment({ id: 'adj', kind: 'adjustment', amount: '5.00' }), payment({ id: 'usd', currency: 'USD', amount: '2.00' })],
+    expenses: [exp({}), exp({ id: 'e2', expense_date: '2026-10-06' }), exp({ id: 'e3', status: 'voided' })],
+    customers: [{ id: 'c1' } as Customer],
+  };
+
+  it('keeps only that day, leaves out voided records and discounts, and works out what was made', () => {
+    const d = dayMoney('ZMW', '2026-10-05', data, day);
+    expect(d.sales.map((s) => s.id)).toEqual(['s1']);
+    expect(d.payments.map((p) => p.id)).toEqual(['p1']);
+    expect(d.expenses.map((e) => e.id)).toEqual(['e']);
+    // 100 sold − 5 discount − 30 spent
+    expect(d.summary.operatingResultCents).toBe(6500);
+    expect(d.summary.cashCents).toBe(3000); // 60 received − 30 paid out
+  });
+
+  it('lists the farm currency first, then others used that day', () => {
+    expect(currenciesOn('2026-10-05', 'ZMW', data, day)).toEqual(['ZMW', 'USD']);
+    expect(currenciesOn('2026-10-07', 'ZMW', data, day)).toEqual(['ZMW']);
+  });
+});
+
+describe('10 L stays in stock', () => {
+  it('lets a sale take only what is above 10 L', () => {
+    expect(sellable(3500)).toBe(2500);
+    expect(sellable(1000)).toBe(0);
+    expect(sellable(400)).toBe(0);
   });
 });

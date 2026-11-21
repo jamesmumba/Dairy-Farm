@@ -83,7 +83,7 @@ describe('built Edge Function bundle', () => {
     });
     const cow = randomUUID();
     expect((await call('/v1/cattle', json({ id: cow, sex: 'female', ear_tag: 'EDGE-1' }))).status).toBe(201);
-    expect((await call('/v1/milk-production', json({ id: randomUUID(), cattle_id: cow, production_date: '2026-10-05', session: 'morning', quantity: '12' }))).status).toBe(201);
+    expect((await call('/v1/milk-production', json({ id: randomUUID(), cattle_id: cow, production_date: '2026-10-05', session: 'morning', quantity: '22' }))).status).toBe(201);
     const customer = randomUUID();
     await call('/v1/customers', json({ id: customer, name: 'Mrs Phiri' }));
     await call('/v1/milk-prices', json({ id: randomUUID(), currency: 'ZMW', price_per_litre: '10', effective_from: '2026-01-01T00:00:00Z' }));

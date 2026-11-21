@@ -75,7 +75,8 @@ describe('spec scenarios', () => {
 
     const noReason = await s.call('POST', '/v1/stock/movements', { id: randomUUID(), kind: 'adjustment', direction: 'add', quantity: '85', movement_date: '2026-10-05' });
     expect(noReason.json().field).toBe('reason');
-    await s.call('POST', '/v1/stock/movements', { id: randomUUID(), kind: 'adjustment', direction: 'add', quantity: '85', movement_date: '2026-10-05', reason: 'Evening milk not recorded on the 5th' });
+    // 115 + 95 = 210: selling 200 leaves the 10 L that must stay.
+    await s.call('POST', '/v1/stock/movements', { id: randomUUID(), kind: 'adjustment', direction: 'add', quantity: '95', movement_date: '2026-10-05', reason: 'Evening milk not recorded on the 5th' });
     expect((await s.sell({ quantity: '200' })).statusCode).toBe(201);
   });
 
@@ -126,10 +127,21 @@ describe('sales', () => {
   });
 
   it('blocks a back-dated sale that would make a later day’s stock negative', async () => {
-    const s = await shop('10');
-    expect((await s.sell({ sale_at: '2026-10-03T08:00:00+02:00' })).statusCode).toBe(201); // uses all 10 L
-    const back = await s.sell({ sale_at: '2026-10-02T08:00:00+02:00', quantity: '5' });
-    expect(back.json()).toMatchObject({ error: 'insufficient_stock', available: '0.00' });
+    const s = await shop('20');
+    expect((await s.sell({ sale_at: '2026-10-03T08:00:00+02:00' })).statusCode).toBe(201); // 10 L, leaving 10
+    const back = await s.sell({ sale_at: '2026-10-02T08:00:00+02:00', quantity: '15' });
+    expect(back.json()).toMatchObject({ error: 'insufficient_stock', available: '10.00' });
+  });
+
+  it('never sells the last 10 L: a sale must leave at least 10 L in stock', async () => {
+    const s = await shop('25');
+    const tooMuch = await s.sell({ quantity: '16' });
+    expect(tooMuch.statusCode).toBe(409);
+    expect(tooMuch.json()).toMatchObject({ error: 'stock_reserve', available: '15.00', requested: '16', reserve: '10' });
+    expect((await s.sell({ quantity: '15' })).statusCode).toBe(201);
+    expect((await s.sell({ quantity: '1' })).json()).toMatchObject({ error: 'stock_reserve', available: '0.00' });
+    // Farm use and spoilage are not sales: they may still take the last litres.
+    expect((await s.call('POST', '/v1/stock/movements', { id: randomUUID(), kind: 'calf_feeding', quantity: '10', movement_date: '2026-10-31' })).statusCode).toBe(201);
   });
 
   it('voiding a sale returns the milk to stock and turns money received into credit', async () => {

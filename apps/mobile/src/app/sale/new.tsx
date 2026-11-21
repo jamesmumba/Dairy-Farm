@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
-import { fromCents, listPrice, money, saleTotal, toCents } from '../../finance/calc';
+import { fromCents, listPrice, money, SALE_RESERVE_CL, saleTotal, toCents } from '../../finance/calc';
 import { existingSale } from '../../finance/existing';
 import { METHOD_LABELS, type Method } from '../../finance/model';
 import { recordSale } from '../../finance/repo';
@@ -55,6 +55,7 @@ export default function NewSale() {
   const paidCents = paidChoice === 'full' ? totalCents : paidChoice === 'none' ? 0 : decimal(paidOther, 12) ? toCents(norm(paidOther)) : NaN;
   const date = f.farmDate(saleAt);
   const stockCl = f.available(date);
+  const saleableCl = f.forSale(date);
   const quantityCl = valid ? toCents(quantity) : 0;
   const balanceBefore = customer ? (f.balanceOf(customer.id)[currency] ?? 0) : 0;
   const balanceAfter = balanceBefore + totalCents - (Number.isNaN(paidCents) ? 0 : paidCents);
@@ -69,6 +70,7 @@ export default function NewSale() {
     if (paidCents > 0 && !method) return setError('Choose how the customer paid.');
     // Not silently: an oversell needs a justified stock adjustment first.
     if (quantityCl > stockCl) return setError(`Only ${litres(stockCl)} L of saleable milk is in stock for this date. Record the production or make a stock adjustment with a reason first.`);
+    if (quantityCl > saleableCl) return setError(`At least ${litres(SALE_RESERVE_CL)} L must stay in stock, so at most ${litres(saleableCl)} L can be sold for this date.`);
 
     const summary = [
       `${customer.name}`,
@@ -168,8 +170,12 @@ export default function NewSale() {
             Balance after: {balanceAfter > 0 ? `owes ${money(balanceAfter, currency)}` : balanceAfter < 0 ? `in credit ${money(-balanceAfter, currency)}` : 'settled'}
           </Text>
         ) : null}
-        <Text style={{ color: quantityCl > stockCl ? t.danger : t.textMuted, ...type.secondary }}>
-          {quantityCl > stockCl ? `Only ${litres(stockCl)} L in stock for this date` : `Stock for this date: ${litres(stockCl)} L${valid ? ` → ${litres(stockCl - quantityCl)} L` : ''}`}
+        <Text style={{ color: quantityCl > saleableCl ? t.danger : t.textMuted, ...type.secondary }}>
+          {quantityCl > stockCl
+            ? `Only ${litres(stockCl)} L in stock for this date`
+            : quantityCl > saleableCl
+              ? `${litres(SALE_RESERVE_CL)} L must stay in stock: you can sell up to ${litres(saleableCl)} L`
+              : `Stock for this date: ${litres(stockCl)} L${valid ? ` → ${litres(stockCl - quantityCl)} L` : ''}. Up to ${litres(saleableCl)} L can be sold; ${litres(SALE_RESERVE_CL)} L stays.`}
         </Text>
       </View>
       {quantityCl > stockCl ? <Button label="Make a stock adjustment" variant="secondary" onPress={() => router.push({ pathname: '/stock/new', params: { kind: 'adjustment', date } })} /> : null}
