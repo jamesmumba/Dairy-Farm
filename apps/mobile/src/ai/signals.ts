@@ -17,8 +17,14 @@ import { addDays, decline, type DeclineRule, litres, type MilkRow, perAnimal } f
 export type Confidence = 'low' | 'medium' | 'high';
 export type SignalKind = 'animal' | 'spread' | 'herd_drop';
 
+/** What a piece of evidence is, so the screen can show it with the right icon. */
+export type EvidenceKind = 'milk' | 'health' | 'temperature' | 'calving' | 'repeat' | 'answer' | 'case';
+
 export interface Evidence {
+  kind: EvidenceKind;
   text: string;
+  /** The day it is from, when it has one. */
+  date?: string;
   /** The record it comes from, when there is one. */
   healthId?: string;
   cattleId?: string;
@@ -42,6 +48,10 @@ export interface Signal {
   question: FollowUp | null;
   /** For a spread: what was seen. */
   sign?: SignId;
+  /** The few figures that matter most, shown large. */
+  stats: { label: string; value: string; tone?: 'danger' }[];
+  /** What the farmer can do, in order. */
+  steps: string[];
 }
 
 export interface SignalInput {
@@ -154,8 +164,20 @@ export function spreadSignals(input: SignalInput, answers: Answers = {}): Signal
         .join(' '),
       confidence: level(score, 2, 4),
       cattleIds: ids,
+      stats: [
+        { label: 'Animals', value: String(ids.length), tone: 'danger' },
+        { label: first === last ? 'Seen on' : 'Over', value: first === last ? first.slice(5).split('-').reverse().join('/') : `${Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000) + 1} days` },
+        { label: 'Same group', value: knownTogether ? 'Yes' : apart ? 'No' : 'Not known' },
+      ],
+      steps: [
+        REPORTABLE.includes(sign) ? 'Call your vet today. These signs may need reporting to the district vet office.' : 'Keep the sick animals apart from the rest if you can.',
+        'Look over the rest of the herd, above all animals that share their pen or grazing.',
+        REPORTABLE.includes(sign) ? 'Keep these animals apart until the vet has seen them.' : 'Call your vet if more fall ill, or if any get worse.',
+      ],
       evidence: hits.map((c) => ({
-        text: `${displayName(animal.get(c.record.cattle_id)!)}, ${c.record.reported_on}: ${c.record.observations || c.record.confirmed_diagnosis || c.record.suspected_issue || SIGNS[sign].label}`,
+        kind: 'case' as const,
+        date: c.record.reported_on,
+        text: `${displayName(animal.get(c.record.cattle_id)!)}: ${c.record.observations || c.record.confirmed_diagnosis || c.record.suspected_issue || SIGNS[sign].label}`,
         healthId: c.record.id,
         cattleId: c.record.cattle_id,
       })),
@@ -215,9 +237,19 @@ export function herdDropSignal(input: SignalInput, herd: HerdMilk = herdMilk(inp
     detail: `When many cows drop together, look at feed, water, heat and milking first, not one sick cow.${answer && answer !== 'Nothing changed' ? ` You said what changed: ${answer.toLowerCase()}.` : ''}`,
     confidence: share >= 0.7 ? 'high' : 'medium',
     cattleIds: herd.dropped,
+    stats: [
+      { label: 'Cows down', value: `${herd.dropped.length} of ${herd.changes.size}`, tone: 'danger' },
+      { label: 'Typical change', value: `${herd.dropPct}%`, tone: 'danger' },
+      { label: 'Day', value: date.slice(5).split('-').reverse().join('/') },
+    ],
+    steps: [
+      'Check the feed: a new batch, less of it, or a change of field?',
+      'Check the water: can every cow reach clean water, and is the trough full?',
+      'Think of heat, stress and milking: a hot day, a disturbance, or milking at a different time?',
+    ],
     evidence: herd.dropped.map((id) => {
       const c = herd.changes.get(id)!;
-      return { text: `${name.get(id)}: ${litres(c.dayCl)} L, usually ${litres(c.usualCl)} L (${c.pct}%)`, cattleId: id };
+      return { kind: 'milk' as const, date: c.date, text: `${name.get(id)}: ${litres(c.dayCl)} L, usually ${litres(c.usualCl)} L (${c.pct}%)`, cattleId: id };
     }),
     question: answer ? null : { text: 'Did anything change before this?', options: ['Feed', 'Water', 'Milking times', 'Nothing changed'] },
   };
@@ -241,11 +273,12 @@ export function animalSignals(input: SignalInput, herd: HerdMilk = herdMilk(inpu
     const sources = new Set<string>();
     let points = 0;
     let latest = '';
-    const add = (source: string, n: number, date: string, text: string, extra: Partial<Evidence> = {}) => {
+    const stats: Signal['stats'] = [];
+    const add = (source: Exclude<EvidenceKind, 'case' | 'repeat' | 'calving' | 'answer'>, n: number, date: string, text: string, extra: Partial<Evidence> = {}) => {
       points += n;
       sources.add(source);
       if (date > latest) latest = date;
-      evidence.push({ text, cattleId: a.id, ...extra });
+      evidence.push({ kind: source, date, text, cattleId: a.id, ...extra });
     };
 
     // Milk, unless she only moved with the herd.
@@ -255,9 +288,11 @@ export function animalSignals(input: SignalInput, herd: HerdMilk = herdMilk(inpu
     if (a.sex === 'female' && a.production_status === 'lactating' && !withHerd) {
       const drop = suddenDrop(input.milk, a.id, today);
       const fall = decline(input.milk, a.id, today, input.declineRule);
-      if (drop) add('milk', 3, drop.date, `Milk ${litres(drop.dayCl)} L on ${drop.date}, usually ${litres(drop.usualCl)} L (${drop.changePct}%)`);
-      else if (fall.state === 'decline') add('milk', 2, fall.recent.to, `Milk down ${Math.abs(fall.changePct)}% over ${input.declineRule.recent_days} days (${litres(fall.recentAvgCl)} L a day, was ${litres(fall.baselineAvgCl)} L)`);
-      else if (change && change.pct <= -MILD_DROP_PCT) add('milk', 1, change.date, `Milk ${litres(change.dayCl)} L on ${change.date}, usually ${litres(change.usualCl)} L (${change.pct}%)`);
+      const pct = drop ? drop.changePct : fall.state === 'decline' ? fall.changePct : change && change.pct <= -MILD_DROP_PCT ? change.pct : null;
+      if (drop) add('milk', 3, drop.date, `${litres(drop.dayCl)} L on the day, usually ${litres(drop.usualCl)} L`);
+      else if (fall.state === 'decline') add('milk', 2, fall.recent.to, `${litres(fall.recentAvgCl)} L a day over ${input.declineRule.recent_days} days, was ${litres(fall.baselineAvgCl)} L`);
+      else if (change && change.pct <= -MILD_DROP_PCT) add('milk', 1, change.date, `${litres(change.dayCl)} L on the day, usually ${litres(change.usualCl)} L`);
+      if (pct !== null) stats.push({ label: 'Milk', value: `${Math.round(pct)}%`, tone: 'danger' });
       milkSign = sources.has('milk');
     }
 
@@ -266,13 +301,16 @@ export function animalSignals(input: SignalInput, herd: HerdMilk = herdMilk(inpu
     for (const { record: h, tagged, written } of open) {
       const what = h.confirmed_diagnosis || h.suspected_issue || h.observations || 'Health concern';
       const n = (h.severity ? SEVERITY_POINTS[h.severity] : 1) + (h.urgent ? 1 : 0) + (written.includes('off_feed') ? 1 : 0);
-      add('health', n, h.reported_on, `${h.reported_on}: ${what}`, { healthId: h.id });
+      add('health', n, h.reported_on, what, { healthId: h.id });
       const temp = h.temperature_c ? Number(h.temperature_c) : null;
-      if (temp !== null && temp >= FEVER_C) add('temperature', temp >= HIGH_FEVER_C ? 3 : 2, h.reported_on, `Temperature ${h.temperature_c} °C on ${h.reported_on}`, { healthId: h.id });
+      if (temp !== null && temp >= FEVER_C) {
+        add('temperature', temp >= HIGH_FEVER_C ? 3 : 2, h.reported_on, `Temperature ${h.temperature_c} °C, above the usual 38.0 to 39.3 °C`, { healthId: h.id });
+        if (!stats.some((s) => s.label === 'Temperature')) stats.push({ label: 'Temperature', value: `${h.temperature_c} °C`, tone: 'danger' });
+      }
       const again = yearCases.filter((c) => c.record.cattle_id === a.id && c.record.id !== h.id && c.record.reported_on < h.reported_on && [...tagged, ...written].some((s) => c.tagged.includes(s)));
       if (again.length) {
         points += 1;
-        evidence.push({ text: `The same kind of problem ${again.length === 1 ? 'once' : `${again.length} times`} before in six months`, cattleId: a.id, healthId: again[0].record.id });
+        evidence.push({ kind: 'repeat', date: again[0].record.reported_on, text: `The same kind of problem ${again.length === 1 ? 'once' : `${again.length} times`} before in six months`, cattleId: a.id, healthId: again[0].record.id });
       }
     }
 
@@ -281,7 +319,9 @@ export function animalSignals(input: SignalInput, herd: HerdMilk = herdMilk(inpu
     const calved = care.calvings.filter((c) => !c.deleted_at && c.dam_id === a.id && c.calved_on <= today && c.calved_on > addDays(today, -FRESH_DAYS)).sort((x, y) => y.calved_on.localeCompare(x.calved_on))[0];
     if (calved) {
       points += 1;
-      evidence.push({ text: `Calved on ${calved.calved_on}`, cattleId: a.id });
+      const days = Math.round((Date.parse(today) - Date.parse(calved.calved_on)) / 86_400_000);
+      evidence.push({ kind: 'calving', date: calved.calved_on, text: `Calved ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}: the first weeks are when problems start`, cattleId: a.id });
+      stats.push({ label: 'Calved', value: days === 0 ? 'Today' : `${days} days ago` });
     }
 
     const key = `animal:${a.id}:${latest}`;
@@ -298,7 +338,7 @@ export function animalSignals(input: SignalInput, herd: HerdMilk = herdMilk(inpu
     if (answer === 'Yes') {
       points += 1;
       sources.add('answer');
-      evidence.push({ text: 'You said yes to the follow-up question', cattleId: a.id });
+      evidence.push({ kind: 'answer', text: 'You said yes when asked about this', cattleId: a.id });
     }
 
     // One strong sign already has its own alert; this is for several signs that agree, or a serious one.
@@ -313,6 +353,12 @@ export function animalSignals(input: SignalInput, herd: HerdMilk = herdMilk(inpu
       cattleIds: [a.id],
       evidence,
       question,
+      stats: [...stats, ...(open.length ? [{ label: 'Open concerns', value: String(open.length) }] : [])].slice(0, 3),
+      steps: [
+        milkSign ? `Look at ${displayName(a)}’s udder and milk: heat, hardness, clots or a change of colour.` : `Look ${displayName(a)} over: eating, breathing, dung and walking.`,
+        tempKnown ? `Take ${displayName(a)}’s temperature again to see if it is going up or down.` : `Take ${displayName(a)}’s temperature if you have a thermometer, and add it to the health record.`,
+        'Call your vet if there is no improvement by tomorrow, or sooner if things get worse.',
+      ],
     });
   }
   return out;

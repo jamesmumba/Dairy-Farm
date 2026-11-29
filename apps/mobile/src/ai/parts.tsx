@@ -5,26 +5,10 @@ import { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { formatDate } from '../lib/dates';
 import { Button, ChipButton, Expander, Notice } from '../ui/form';
-import { Card, IconLine, ListGroup, ListRow, Pill } from '../ui/kit';
+import { Card, IconLine, ListGroup, ListRow } from '../ui/kit';
 import { spacing, type, useTheme } from '../ui/theme';
 import type { Ref } from './digest';
-import type { Confidence } from './signals';
 import { aiProblem, type AiStatus, type ExplainReply, runAi, useAiRun, useAiStatus } from './store';
-
-const CONFIDENCE: Record<Confidence, { label: string; tint: 'green' | 'straw' | 'sky' }> = {
-  high: { label: 'Quite sure', tint: 'straw' },
-  medium: { label: 'Worth checking', tint: 'straw' },
-  low: { label: 'Not sure', tint: 'sky' },
-};
-
-/** How sure a concern is, in words. */
-export function ConfidencePill({ value }: { value: Confidence }) {
-  return (
-    <View style={{ flexDirection: 'row' }}>
-      <Pill label={CONFIDENCE[value].label} tint={CONFIDENCE[value].tint} />
-    </View>
-  );
-}
 
 /** Asks once before any records leave the phone, saying what goes and what does not. */
 export function AllowAi({ status, allow }: { status: AiStatus | null; allow: (yes: boolean) => Promise<void> }) {
