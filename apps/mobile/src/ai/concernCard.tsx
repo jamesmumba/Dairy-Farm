@@ -200,7 +200,7 @@ export function ConcernCard({ c, chart, actions, below, onFeedback }: { c: Conce
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               {c.question.options.map((o) => (
-                <ChipButton key={o} label={o} onPress={() => onFeedback({ question: c.question!.text, answer: o, answered_on: new Date().toISOString().slice(0, 10) })} />
+                <ChipButton key={o} label={o} onPress={() => onFeedback({ question: c.question!.text, answer: o })} />
               ))}
             </View>
           </View>

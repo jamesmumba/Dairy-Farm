@@ -7,7 +7,7 @@ import { CARE_FORMS } from '../../../care/forms';
 import { useCareContext } from '../../../care/useCareContext';
 import { useLocal } from '../../../sync/store';
 import { Chips } from '../../../ui/Chips';
-import { DateField, toDateString } from '../../../ui/DateField';
+import { DateField } from '../../../ui/DateField';
 import { Button, Choice, FormScreen, Notice, TextField } from '../../../ui/form';
 import { MissingRecord } from '../../../ui/ProblemView';
 
@@ -30,7 +30,7 @@ export default function ChangeStatus() {
   const animal = useLocal(() => getAnimal(id), id);
   const ctx = useCareContext();
   const [status, setStatus] = useState<AnimalStatus>(animal?.data.status === 'active' ? 'sold' : 'active');
-  const [date, setDate] = useState<string | null>(toDateString(new Date()));
+  const [date, setDate] = useState<string | null>(ctx.today);
   const [details, setDetails] = useState('');
   const [why, setWhy] = useState<string | null>(null);
   const [healthId, setHealthId] = useState<string | null>(null);

@@ -1,5 +1,5 @@
 import { listAnimals } from '../animals/repo';
-import { toDateString } from '../lib/dates';
+import { farmDateOf } from '../lib/dates';
 import { useAuth } from '../state/auth';
 import { useLocal } from '../sync/store';
 import type { FormContext } from './forms';
@@ -14,7 +14,7 @@ export function useCareContext(): FormContext {
   const animals = useLocal(() => listAnimals().map((a) => a.data).filter((a) => a.status === 'active'));
   const now = new Date();
   return {
-    today: toDateString(now),
+    today: farmDateOf(now.toISOString(), account?.time_zone),
     now: now.toISOString(),
     care,
     animals,

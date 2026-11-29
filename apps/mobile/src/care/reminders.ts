@@ -73,8 +73,7 @@ function urgency(due: string, today: string, window: number): Urgency | null {
 /**
  * @param activeCattle animals still on the farm; reminders for others are dropped
  */
-export function computeReminders(data: CareData, activeCattle: Set<string>, now: Date): Reminder[] {
-  const today = toDate(now);
+export function computeReminders(data: CareData, activeCattle: Set<string>, now: Date, today = toDate(now)): Reminder[] {
   const out: Reminder[] = [];
   const live = <T extends { deleted_at: string | null }>(rows: T[]) => rows.filter((r) => !r.deleted_at);
   const schedules = new Map(live(data.schedules).map((s) => [s.id, s]));

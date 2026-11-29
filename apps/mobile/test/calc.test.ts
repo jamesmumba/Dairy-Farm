@@ -12,6 +12,7 @@ import {
   periodRange,
   previousRange,
   summarize,
+  sessionFor,
   toCl,
 } from '../src/production/calc';
 
@@ -141,5 +142,14 @@ describe('decline', () => {
     const rows = [...daily('cow', yesterday, 3, '18'), ...daily('cow', addDays(yesterday, -3), 14, '20')];
     const rule = { recent_days: 3, baseline_days: 14, threshold_pct: 5, min_days: 3 };
     expect(decline(rows, 'cow', today, rule)).toMatchObject({ state: 'decline', changePct: -10 });
+  });
+});
+
+describe('the milking at this hour, in the farm’s time zone', () => {
+  it('uses the farm’s clock when it is known, whatever the phone is set to', () => {
+    const at = new Date('2026-11-20T08:30:00Z'); // 10:30 in Lusaka (UTC+2), 08:30 in UTC, 17:30 in Tokyo
+    expect(sessionFor(at, 'Africa/Lusaka')).toBe('morning');
+    expect(sessionFor(at, 'Asia/Tokyo')).toBe('evening');
+    expect(sessionFor(new Date('2026-11-20T10:00:00Z'), 'Africa/Lusaka')).toBe('afternoon'); // 12:00
   });
 });

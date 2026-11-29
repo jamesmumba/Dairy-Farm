@@ -70,7 +70,7 @@ export function useReminders() {
       alert: 'next_reminder',
     }));
     // Milkings already over where cows in milk have no entry: shown in the app, never notified.
-    const missing: Reminder[] = missingMilkings(milk, cows, today, now, notMilked).map((m) => ({
+    const missing: Reminder[] = missingMilkings(milk, cows, today, now, notMilked, timeZone).map((m) => ({
       key: `missing:${m.date}:${m.session}`,
       kind: 'missing_milk',
       urgency: 'today',
@@ -99,7 +99,7 @@ export function useReminders() {
         ]
       : [];
     // Disease watch: the same sign in several animals, also when it is only in the notes.
-    const careReminders = computeReminders(care, active, now);
+    const careReminders = computeReminders(care, active, now, today);
     const spreads = spreadSignals({ animals: cows.filter((a) => a.status === 'active'), milk, care, declineRule: rule, today }, feedback).filter((s) => feedback[s.key]?.verdict !== 'not_a_problem');
     const watch = diseaseWatch(spreads, careReminders.filter((r) => r.kind === 'outbreak'), today);
     // Two phones adding the same customer or untagged animal while offline.

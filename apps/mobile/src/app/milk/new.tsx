@@ -4,21 +4,23 @@ import { Alert } from 'react-native';
 import { ParentPicker } from '../../animals/ParentPicker';
 import { listAnimals } from '../../animals/repo';
 import { unusualAmount } from '../../production/alerts';
-import { type Session, SESSIONS, sessionFor } from '../../production/calc';
+import { type Session, SESSIONS } from '../../production/calc';
 import { L, LITRES_HINT, parseLitres, SESSION_LABELS } from '../../production/format';
 import { addMilk, listMilk, SessionTaken } from '../../production/repo';
 import { useLocal } from '../../sync/store';
 import { Chips } from '../../ui/Chips';
-import { DateField, toDateString } from '../../ui/DateField';
+import { DateField } from '../../ui/DateField';
 import { Button, FormScreen, Notice, TextField } from '../../ui/form';
+import { useFarmToday } from '../../lib/useFarmToday';
 
 export default function NewMilkEntry() {
   const params = useLocalSearchParams<{ cattle_id?: string }>();
   const animals = useLocal(listAnimals);
   const cows = animals.map((a) => a.data).filter((a) => a.sex === 'female' && a.status === 'active');
   const [cattleId, setCattleId] = useState<string | null>(params.cattle_id ?? null);
-  const [date, setDate] = useState(toDateString(new Date()));
-  const [session, setSession] = useState<Session>(sessionFor(new Date()));
+  const farm = useFarmToday();
+  const [date, setDate] = useState(farm.today);
+  const [session, setSession] = useState<Session>(farm.session);
   const [quantity, setQuantity] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);

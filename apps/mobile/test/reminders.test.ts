@@ -60,6 +60,8 @@ describe('vaccination reminders (spec: due in seven days)', () => {
   it('turns overdue after the due date, and disappears once given', () => {
     expect(computeReminders({ ...empty(), vaccinations: [vaccination('2026-10-20')] }, herd, NOW)[0]).toMatchObject({ urgency: 'overdue', title: 'Lumpy skin disease overdue' });
     expect(computeReminders({ ...empty(), vaccinations: [vaccination('2026-10-20', { status: 'completed' })] }, herd, NOW)).toEqual([]);
+    // The farm's today, when given, decides what is overdue, not the phone's clock.
+    expect(computeReminders({ ...empty(), vaccinations: [vaccination('2026-10-20')] }, herd, NOW, '2026-10-19')[0]).toMatchObject({ urgency: 'upcoming' });
   });
 
   it('uses the schedule’s own reminder days', () => {

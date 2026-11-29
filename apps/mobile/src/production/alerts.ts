@@ -164,7 +164,7 @@ export interface MissingMilking {
  * than half of the last two weeks' recording days is occasional. A milking with no entries at all
  * is reported too. `notMilked` holds `date:session:cattleId` keys the farmer marked as not milked.
  */
-export function missingMilkings(rows: MilkRow[], animals: Cattle[], today: string, now: Date, notMilked: Set<string> = new Set()): MissingMilking[] {
+export function missingMilkings(rows: MilkRow[], animals: Cattle[], today: string, now: Date, notMilked: Set<string> = new Set(), timeZone?: string): MissingMilking[] {
   const valid = rows.filter((r) => r.status === 'valid');
   const recent = valid.filter((r) => r.production_date >= addDays(today, -14) && r.production_date < today);
   const recordingDays = new Set(recent.map((r) => r.production_date)).size;
@@ -173,7 +173,7 @@ export function missingMilkings(rows: MilkRow[], animals: Cattle[], today: strin
   if (!used.length) return [];
   const cows = animals.filter((a) => a.status === 'active' && a.sex === 'female' && a.production_status === 'lactating').map((a) => a.id);
   if (!cows.length) return [];
-  const current = SESSIONS.indexOf(sessionFor(now));
+  const current = SESSIONS.indexOf(sessionFor(now, timeZone));
   const due = [
     ...used.map((session) => ({ date: addDays(today, -1), session })),
     ...used.filter((s) => SESSIONS.indexOf(s) < current).map((session) => ({ date: today, session })),

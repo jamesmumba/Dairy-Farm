@@ -12,7 +12,7 @@ import { formatDate } from '../../lib/dates';
 import { getRecord, useLocal } from '../../sync/store';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { Chips } from '../../ui/Chips';
-import { DateField, toDateString } from '../../ui/DateField';
+import { DateField } from '../../ui/DateField';
 import { Button, FormScreen, Notice, TextField } from '../../ui/form';
 import { MissingRecord } from '../../ui/ProblemView';
 import { SyncBadge } from '../../ui/SyncBadge';
@@ -25,6 +25,7 @@ import { CARE_FORMS } from '../../care/forms';
 import { CARE_KINDS, type CareKind } from '../../care/model';
 import { getCare } from '../../care/repo';
 import { useCareContext } from '../../care/useCareContext';
+import { useFarmToday } from '../../lib/useFarmToday';
 
 export default function ExpenseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -149,7 +150,8 @@ export default function ExpenseScreen() {
 }
 
 function MarkPaidSheet({ initialMethod, notBefore, onClose, onSave }: { initialMethod: Method | null; notBefore: string; onClose: () => void; onSave: (paidOn: string, method: Method) => void }) {
-  const [paidOn, setPaidOn] = useState(toDateString(new Date()));
+  const { today } = useFarmToday();
+  const [paidOn, setPaidOn] = useState(today);
   const [method, setMethod] = useState<Method>(initialMethod && initialMethod !== 'credit' ? initialMethod : 'cash');
   const [error, setError] = useState<string | null>(null);
   return (

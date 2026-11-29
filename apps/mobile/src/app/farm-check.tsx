@@ -116,7 +116,7 @@ export default function FarmCheck() {
   }, [canRun, due, hasRecords]);
 
   const say = (key: string, source: 'signal' | 'ai', title: string, confidence: Feedback['confidence']) => (f: Partial<Feedback>) =>
-    saveFeedback({ concern_key: key, source, confidence, title, ...f });
+    saveFeedback({ concern_key: key, source, confidence, title, ...f, ...(f.answer && { answered_on: input.today }) });
 
   // The farm at a glance: animals, open health concerns, and milk this week against last.
   const { today, milk } = input;

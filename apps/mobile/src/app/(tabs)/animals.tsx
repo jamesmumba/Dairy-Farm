@@ -6,7 +6,7 @@ import { listAnimals, listBreeds } from '../../animals/repo';
 import { useLocal } from '../../sync/store';
 import { activeWithdrawal, underTreatment } from '../../care/model';
 import { loadCareData } from '../../care/repo';
-import { toDateString } from '../../lib/dates';
+import { useFarmToday } from '../../lib/useFarmToday';
 import { Chips } from '../../ui/Chips';
 import { FilterSheet, SearchBar } from '../../ui/SearchBar';
 import { SyncBadge } from '../../ui/SyncBadge';
@@ -24,12 +24,12 @@ export default function Animals() {
   const [showFilters, setShowFilters] = useState(false);
   const [health, setHealth] = useState<'treatment' | 'withdrawal' | 'follow_up' | 'urgent' | null>(null);
   const care = useLocal(loadCareData);
+  const { today } = useFarmToday();
   const set = (patch: Partial<AnimalFilter>) => setFilter((f) => ({ ...f, ...patch }));
 
   const breedName = useMemo(() => new Map(breeds.map((b) => [b.id, b.name])), [breeds]);
   const healthMatch = useMemo(() => {
     if (!health) return () => true;
-    const today = toDateString(new Date());
     const open = care.health.filter((h) => !['recovered', 'died'].includes(h.recovery_status));
     const test: Record<string, (id: string) => boolean> = {
       treatment: (id) => underTreatment(care.treatments, id, today),
@@ -38,7 +38,7 @@ export default function Animals() {
       urgent: (id) => open.some((h) => h.cattle_id === id && h.urgent),
     };
     return test[health];
-  }, [health, care]);
+  }, [health, care, today]);
   const shown = useMemo(
     () =>
       animals

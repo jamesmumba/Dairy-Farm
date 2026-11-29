@@ -24,10 +24,11 @@ import { useSyncStatus } from '../sync/engine';
 import { useLocal } from '../sync/store';
 import { BarChart } from '../ui/BarChart';
 import { Chips } from '../ui/Chips';
-import { DateField, toDateString } from '../ui/DateField';
+import { DateField } from '../ui/DateField';
 import { Notice } from '../ui/form';
 import { Avatar, Card, Figure, ListGroup, ListRow, Pill, SectionHeader } from '../ui/kit';
 import { spacing, type, useTheme } from '../ui/theme';
+import { useFarmToday } from '../lib/useFarmToday';
 
 type Choice = Period | 'last_month' | 'custom';
 
@@ -35,7 +36,7 @@ export default function Production() {
   const t = useTheme();
   const { account } = useAuth();
   const sync = useSyncStatus();
-  const today = toDateString(new Date());
+  const { today } = useFarmToday();
   const rule = account?.decline_rule ?? DEFAULT_DECLINE_RULE;
   const milk = useLocal(() => listMilk().map((m) => m.data));
   const animals = useLocal(listAnimals);

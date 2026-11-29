@@ -5,7 +5,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { displayName } from '../../animals/model';
 import { editAnimal, getAnimal, listAnimals } from '../../animals/repo';
 import { unusualAmount } from '../../production/alerts';
-import { type Session, SESSIONS, sessionFor, toCl } from '../../production/calc';
+import { type Session, SESSIONS, toCl } from '../../production/calc';
 import { dayLabel, L, LITRES_HINT, parseLitres, SESSION_LABELS } from '../../production/format';
 import { markNotMilked, notMilkedKey, undoNotMilked, useNotMilked } from '../../production/notMilked';
 import { findSession, listMilk, recordRound } from '../../production/repo';
@@ -15,15 +15,17 @@ import { activeWithdrawal } from '../../care/model';
 import { loadCareData } from '../../care/repo';
 import { formatDateTime } from '../../lib/dates';
 import { Chips } from '../../ui/Chips';
-import { DateField, toDateString } from '../../ui/DateField';
+import { DateField } from '../../ui/DateField';
 import { Button, FieldError, FormScreen, Notice, Toggle } from '../../ui/form';
 import { minTouch, radius, shadow, spacing, type, useTheme } from '../../ui/theme';
+import { useFarmToday } from '../../lib/useFarmToday';
 
 export default function MilkingRound() {
   // Opened from a "not recorded" reminder: that day and milking.
   const params = useLocalSearchParams<{ date?: string; session?: Session }>();
-  const [date, setDate] = useState(params.date ?? toDateString(new Date()));
-  const [session, setSession] = useState<Session>(params.session && SESSIONS.includes(params.session) ? params.session : sessionFor(new Date()));
+  const farm = useFarmToday();
+  const [date, setDate] = useState(params.date ?? farm.today);
+  const [session, setSession] = useState<Session>(params.session && SESSIONS.includes(params.session) ? params.session : farm.session);
   const [showAll, setShowAll] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 

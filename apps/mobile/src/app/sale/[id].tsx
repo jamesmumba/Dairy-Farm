@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { fromCents, money, saleDue, saleTotal, toCents } from '../../finance/calc';
+import { fromCents, money, SALE_RESERVE_CL, saleDue, saleTotal, toCents } from '../../finance/calc';
 import { METHOD_LABELS, type Sale } from '../../finance/model';
 import { correctSale, voidSale } from '../../finance/repo';
 import { useFinance } from '../../finance/useFinance';
@@ -14,6 +14,7 @@ import { Details, FormCard, Hero, ListGroup, ListRow, Pill } from '../../ui/kit'
 import { spacing } from '../../ui/theme';
 import { friendlyError } from '../../lib/errors';
 import { useOpenOrBack } from '../../ui/useOpenOrBack';
+import { litres } from '../../production/calc';
 
 export default function SaleScreen() {
   const open = useOpenOrBack();
@@ -49,6 +50,11 @@ export default function SaleScreen() {
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(p) || Number(p) <= 0) return setError('Enter the correct price per litre.');
     const changes = { ...(q !== s.quantity && toCents(q) !== toCents(s.quantity) && { quantity: q }), ...(toCents(p) !== toCents(s.price_per_litre) && { price_per_litre: p }) };
     if (!Object.keys(changes).length) return setError('Nothing changed.');
+    // More litres must come out of stock, leaving 10 L, as the server checks; fewer, or only the price, always can.
+    const extra = toCents(q) - toCents(s.quantity);
+    if (extra > 0 && extra > f.forSale(f.farmDate(s.sale_at))) {
+      return setError(`Only ${litres(f.forSale(f.farmDate(s.sale_at)))} L more can come out of stock for that day (${litres(SALE_RESERVE_CL)} L must stay). Record the milk, or a stock adjustment, first.`);
+    }
     const newTotal = fromCents(saleTotal(q, p));
     Alert.alert('Save correction?', `The original sale (${money(toCents(s.total), s.currency)}) is kept as voided, and a corrected sale of ${s.currency} ${newTotal} is recorded with your reason.`, [
       { text: 'Cancel', style: 'cancel' },

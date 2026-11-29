@@ -66,9 +66,9 @@ export function watchTiles(input: ReportInput, signals: Signal[], reminders: Rem
     {
       key: 'milk',
       icon: 'water-outline',
-      label: 'Milk this week',
+      label: 'Milk, last 7 days',
       value: change === null ? 'No records' : `${change >= 0 ? '+' : ''}${change}%`,
-      note: herdDrop ? 'Many cows dropped on the same day' : change === null ? 'Record milk to see the trend' : 'Against the week before',
+      note: herdDrop ? 'Many cows dropped on the same day' : change === null ? 'Record milk to see the trend' : 'Against the 7 days before',
       status: herdDrop || (change !== null && change <= -15) ? 'act' : change !== null && change <= -8 ? 'look' : 'ok',
       href: '/production',
       spark: change === null ? undefined : dailyTotals(milk, addDays(today, -14), addDays(today, -1)).map((d) => d.cl),

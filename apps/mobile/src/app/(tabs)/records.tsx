@@ -4,15 +4,15 @@ import { summarize } from '../../production/calc';
 import { L } from '../../production/format';
 import { listMilk } from '../../production/repo';
 import { useLocal } from '../../sync/store';
-import { toDateString } from '../../ui/DateField';
 import { IconBadge, ListGroup, ListRow, PressableCard, SectionHeader } from '../../ui/kit';
 import { radius, spacing, type, useTheme } from '../../ui/theme';
+import { useFarmToday } from '../../lib/useFarmToday';
 
 const care = (kind: string) => ({ pathname: '/care/[kind]/new', params: { kind } }) as const;
 
 export default function Records() {
   const t = useTheme();
-  const today = toDateString(new Date());
+  const { today } = useFarmToday();
   const milk = useLocal(() => listMilk().map((m) => m.data));
   const todaySummary = summarize(milk, today, today);
 

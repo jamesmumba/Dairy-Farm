@@ -1,13 +1,14 @@
 import { type Href, router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import type { Cattle } from '../animals/model';
-import { formatDate, formatDateTime, toDateString } from '../lib/dates';
+import { formatDate, formatDateTime } from '../lib/dates';
 import { Button, Notice } from '../ui/form';
 import { Card, type IconName, ListGroup, ListRow } from '../ui/kit';
 import { spacing, type, useCardBasis, useTheme } from '../ui/theme';
 import { useOpenOrBack } from '../ui/useOpenOrBack';
 import { CARE_FORMS } from './forms';
 import { activeWithdrawal, CARE_KINDS, type CareData, type CareKind, RESULT_LABELS, underTreatment } from './model';
+import { useFarmToday } from '../lib/useFarmToday';
 
 /** Prominent notice while the vet's withdrawal end time has not been reached. Opens the treatment. */
 export function WithdrawalBanner({ care, cattleId }: { care: CareData; cattleId: string }) {
@@ -52,7 +53,7 @@ export function AnimalCare({ animal, care, showAdd = true }: { animal: Cattle; c
   const t = useTheme();
   const basis = useCardBasis();
   const id = animal.id;
-  const today = toDateString(new Date());
+  const { today } = useFarmToday();
   const female = animal.sex === 'female';
   const mine = <T extends { cattle_id?: string; dam_id?: string }>(rows: T[]) => rows.filter((r) => (r.cattle_id ?? r.dam_id) === id);
 

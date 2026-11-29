@@ -228,7 +228,8 @@ export function decline(rows: MilkRow[], cattleId: string, today: string, rule: 
 }
 
 /** The usual session for the time of day: before 11:00 morning, before 16:00 afternoon, else evening. */
-export function sessionFor(now: Date): Session {
-  const h = now.getHours();
+export function sessionFor(now: Date, timeZone?: string): Session {
+  // The farm's hour when its time zone is known, else the phone's.
+  const h = timeZone ? Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(now)) : now.getHours();
   return h < 11 ? 'morning' : h < 16 ? 'afternoon' : 'evening';
 }
