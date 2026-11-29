@@ -2,11 +2,12 @@
 
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { formatDate } from '../lib/dates';
 import { Button, ChipButton, Expander, Notice } from '../ui/form';
 import { Card, IconLine, ListGroup, ListRow } from '../ui/kit';
-import { spacing, type, useTheme } from '../ui/theme';
+import { radius, spacing, type, useTheme } from '../ui/theme';
 import type { Ref } from './digest';
 import { aiProblem, type AiStatus, type ExplainReply, runAi, useAiRun, useAiStatus } from './store';
 
@@ -150,5 +151,30 @@ export function UsageLine({ status }: { status: AiStatus | null }) {
     <Text style={{ color: t.textMuted, ...type.caption }}>
       {status.used} of {status.limit} AI requests used this month. Starts again on {formatDate(status.resets_on)}.
     </Text>
+  );
+}
+
+/** This month's AI use as a small meter, with the way to stop it. */
+export function UsageMeter({ status, onStop }: { status: AiStatus | null; onStop: () => void }) {
+  const t = useTheme();
+  if (!status?.consented) return null;
+  const share = Math.min(1, status.used / Math.max(1, status.limit));
+  const color = share >= 0.9 ? t.danger : share >= 0.7 ? t.attention : t.primary;
+  return (
+    <View style={{ backgroundColor: t.surface, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm, borderWidth: 1, borderColor: t.border }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <MaterialCommunityIcons name="gauge" size={20} color={color} importantForAccessibility="no" />
+        <Text style={{ flex: 1, color: t.text, ...type.bodySmall, fontWeight: '600' }}>
+          AI this month: {status.used} of {status.limit}
+        </Text>
+        <Pressable accessibilityRole="button" onPress={onStop} hitSlop={8} style={{ minHeight: 36, justifyContent: 'center' }}>
+          <Text style={{ color: t.danger, ...type.caption, fontWeight: '600' }}>Stop using the AI</Text>
+        </Pressable>
+      </View>
+      <View accessible accessibilityLabel={`${status.used} of ${status.limit} AI requests used`} style={{ height: 8, borderRadius: 4, backgroundColor: t.track, overflow: 'hidden' }}>
+        <View style={{ width: `${Math.max(share * 100, status.used ? 3 : 0)}%`, height: '100%', borderRadius: 4, backgroundColor: color }} />
+      </View>
+      <Text style={{ color: t.textMuted, ...type.micro }}>Starts again on {formatDate(status.resets_on)}. Warnings and everything the app works out itself never count.</Text>
+    </View>
   );
 }

@@ -6,7 +6,10 @@ import { AskBar, ConcernCard, type ConcernView } from '../ai/concernCard';
 import { buildDigest, type Ref } from '../ai/digest';
 import { saveFeedback, useFeedback } from '../ai/feedback';
 import type { Feedback } from '../ai/feedbackModel';
-import { AllowAi, confirmStop, RefLinks, UncheckedNote, UsageLine } from '../ai/parts';
+import { AllowAi, confirmStop, RefLinks, UncheckedNote, UsageMeter } from '../ai/parts';
+import { WatchGrid } from '../ai/watch';
+import { watchTiles } from '../ai/watchTiles';
+import { useReminders } from '../care/useReminders';
 import type { Signal } from '../ai/signals';
 import { concernKey, type FarmCheckReply, runAi, saveCheck, useAiRun, useAiStatus, useCurrency, useFarmSignals, useSavedCheck } from '../ai/store';
 import { displayName } from '../animals/model';
@@ -16,7 +19,7 @@ import { addDays, dailyTotals, summarize } from '../production/calc';
 import { dayLabel, L } from '../production/format';
 import { useReportInput } from '../reports/useReportInput';
 import { BarChart } from '../ui/BarChart';
-import { Button, Notice } from '../ui/form';
+import { Button, ChipButton, Notice } from '../ui/form';
 import { ListGroup, ListRow, SectionHeader } from '../ui/kit';
 import { radius, shadow, spacing, type, useTheme } from '../ui/theme';
 import { useSyncRefresh } from '../ui/useSyncRefresh';
@@ -54,7 +57,6 @@ function Summary({ count, checked, chips }: { count: number; checked: string | n
           </View>
         ))}
       </View>
-      {checked ? <Text style={{ color: t.heroMuted, ...type.caption }}>Last AI review {checked}</Text> : null}
     </View>
   );
 }
@@ -70,6 +72,7 @@ export default function FarmCheck() {
   const { status, refresh, allow } = useAiStatus();
   const { busy, error, run } = useAiRun<FarmCheckReply>();
   const [showAll, setShowAll] = useState(false);
+  const { reminders } = useReminders();
   const name = useMemo(() => new Map(input.animals.map((a) => [a.id, displayName(a)])), [input.animals]);
 
   const check = async () => {
@@ -162,25 +165,53 @@ export default function FarmCheck() {
       />
       {status?.consented ? <AskBar /> : null}
 
-      {saved ? (
-        <View style={{ backgroundColor: t.surface, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm, ...shadow }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <AllowAi status={status} allow={allow} />
+      {status?.consented && status.available ? (
+        <View style={{ backgroundColor: t.surface, borderRadius: radius.card, overflow: 'hidden', ...shadow }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2, backgroundColor: t.primarySoft }}>
             <MaterialCommunityIcons name="text-box-search-outline" size={22} color={t.primary} importantForAccessibility="no" />
-            <Text accessibilityRole="header" style={{ flex: 1, color: t.text, ...type.cardTitle }}>
+            <Text accessibilityRole="header" style={{ flex: 1, color: t.primary, ...type.cardTitle }}>
               This week, in short
             </Text>
-            <Text style={{ color: t.textMuted, ...type.micro }}>Written by AI</Text>
+            <Text style={{ color: t.primary, ...type.micro, fontWeight: '700' }}>WRITTEN BY AI</Text>
           </View>
-          {saved.reply.summary.map((s, i) => (
-            <Text key={s} style={{ color: t.text, ...(i === 0 ? type.sectionTitle : type.body) }}>
-              {s}
-            </Text>
-          ))}
-          <UncheckedNote show={saved.reply.unchecked_figures} />
+          <View style={{ padding: spacing.md, gap: spacing.sm }}>
+            {busy ? <Notice title="Writing your review">Reading your records. This can take a minute.</Notice> : null}
+            {error ? <Notice tone="error">{error}</Notice> : null}
+            {saved ? (
+              <>
+                {saved.reply.summary.map((s, i) =>
+                  i === 0 ? (
+                    <Text key={s} style={{ color: t.text, ...type.sectionTitle }}>
+                      {s}
+                    </Text>
+                  ) : (
+                    <View key={s} style={{ flexDirection: 'row', gap: spacing.sm }}>
+                      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.primary, marginTop: 9 }} />
+                      <Text style={{ flex: 1, color: t.text, ...type.body }}>{s}</Text>
+                    </View>
+                  ),
+                )}
+                <UncheckedNote show={saved.reply.unchecked_figures} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: t.border }}>
+                  <MaterialCommunityIcons name={aiConcerns.length ? 'lightbulb-on-outline' : 'check-decagram-outline'} size={20} color={aiConcerns.length ? t.attention : t.primary} importantForAccessibility="no" />
+                  <Text style={{ flex: 1, color: t.textMuted, ...type.caption }}>
+                    {aiConcerns.length ? `${aiConcerns.length} more to look at, below` : 'Nothing more for you to look at'} · {formatDateTime(saved.reply.generated_at)}
+                  </Text>
+                  {canRun && !busy ? <ChipButton icon="refresh" label="Review again" onPress={() => void check()} /> : null}
+                </View>
+              </>
+            ) : !busy ? (
+              <>
+                <Text style={{ color: t.text, ...type.body }}>A short read of your week: milk, health and money, and anything worth a look.</Text>
+                {canRun ? <Button label="Write my review" onPress={() => void check()} /> : null}
+              </>
+            ) : null}
+          </View>
         </View>
       ) : null}
 
-      <SectionHeader title={signals.length ? 'Noticed in your records' : 'Your records'} />
+      {signals.length ? <SectionHeader title="Noticed in your records" /> : null}
       {signals.length ? (
         shown.map((s) => (
           <ConcernCard
@@ -191,18 +222,10 @@ export default function FarmCheck() {
             onFeedback={say(s.key, 'signal', s.title, s.confidence)}
           />
         ))
-      ) : (
-        <Notice tone="success" title="Nothing new">
-          No signs that add up to a concern. Your usual reminders still appear in Notifications.
-        </Notice>
-      )}
+      ) : null}
       {signals.length > MAX_SHOWN && !showAll ? <Button label={`Show ${signals.length - MAX_SHOWN} more`} variant="text" onPress={() => setShowAll(true)} /> : null}
-      <Text style={{ color: t.textMuted, ...type.caption }}>Worked out on this phone, also offline. It does not diagnose: when in doubt, call your vet.</Text>
 
-      <SectionHeader title="From the AI review" />
-      <AllowAi status={status} allow={allow} />
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {busy ? <Notice title="Writing your review">Reading your records. This can take a minute.</Notice> : null}
+      {aiConcerns.length ? <SectionHeader title="From the AI review" /> : null}
       {aiConcerns.map(({ c, key }) => (
         <ConcernCard
           key={key}
@@ -224,10 +247,14 @@ export default function FarmCheck() {
           onFeedback={say(key, 'ai', c.title, c.confidence)}
         />
       ))}
-      {saved && !aiConcerns.length ? <Text style={{ color: t.textMuted, ...type.bodySmall }}>The AI found nothing more to add.</Text> : null}
-      {canRun && !busy ? <Button label={saved ? 'Review again now' : 'Write my review'} variant="secondary" onPress={() => void check()} /> : null}
-      <UsageLine status={status} />
-      {status?.consented ? <Button label="Stop using the AI" variant="text" onPress={() => confirmStop(allow)} /> : null}
+
+      <SectionHeader title="What Farm check watched" />
+      <WatchGrid tiles={watchTiles(input, signals, reminders)} />
+      <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+        <MaterialCommunityIcons name="cellphone-check" size={18} color={t.textMuted} importantForAccessibility="no" />
+        <Text style={{ flex: 1, color: t.textMuted, ...type.caption }}>Worked out on this phone, also offline. It does not diagnose: when in doubt, call your vet.</Text>
+      </View>
+      <UsageMeter status={status} onStop={() => confirmStop(allow)} />
     </ScrollView>
   );
 }
