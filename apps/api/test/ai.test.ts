@@ -162,6 +162,15 @@ describe('AI routes', () => {
     expect((await f.call('GET', '/v1/ai/status')).json().used).toBe(1);
   });
 
+  it('a request the server cut off stops counting, and stops blocking, after three minutes', async () => {
+    const f = await allowed();
+    const owner = await f.ownerId();
+    await h.db.query(`insert into public.ai_requests (owner_id, kind, created_at) values ($1, 'farm_check', now() - interval '5 minutes')`, [owner]);
+    expect((await f.call('GET', '/v1/ai/status')).json().used).toBe(0);
+    expect((await run(f)).statusCode).toBe(200);
+    expect((await f.call('GET', '/v1/ai/status')).json().used).toBe(1);
+  });
+
   it('answers one request at a time per farm', async () => {
     const f = await allowed();
     await h.db.query(`insert into public.ai_requests (owner_id, kind) values ($1, 'ask')`, [await f.ownerId()]);
@@ -216,19 +225,21 @@ describe('temperature and herd group', () => {
 
 describe('the request to Gemini', () => {
   /** A stand-in for Google's server, so the real request is checked without sending one. */
-  async function against(status: number, body: object | string) {
+  async function against(status: number, body: object | string, then: [number, object | string][] = [], options: { fallback?: string } = { fallback: '' }) {
+    const replies: [number, object | string][] = [[status, body], ...then];
     const seen: { url: string; headers: Record<string, unknown>; body: any }[] = [];
     const server = createServer((req, res) => {
       let text = '';
       req.on('data', (c) => (text += c));
       req.on('end', () => {
         seen.push({ url: req.url!, headers: req.headers, body: JSON.parse(text) });
-        res.writeHead(status, { 'content-type': 'application/json' }).end(typeof body === 'string' ? body : JSON.stringify(body));
+        const [code, out] = replies[Math.min(seen.length - 1, replies.length - 1)];
+        res.writeHead(code, { 'content-type': 'application/json' }).end(typeof out === 'string' ? out : JSON.stringify(out));
       });
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     try {
-      const service = gemini({ apiKey: 'test-key-not-real', url: `http://127.0.0.1:${(server.address() as { port: number }).port}` });
+      const service = gemini({ apiKey: 'test-key-not-real', ...options, url: `http://127.0.0.1:${(server.address() as { port: number }).port}` });
       const result = await service.model(aiRequest({ kind: 'ask', digest: DIGEST, question: 'How is she now?', history: [{ question: 'How is Nomsa?', answer: 'Coughing.' }] })).catch((e: Error) => e);
       return { seen, result };
     } finally {
@@ -251,7 +262,22 @@ describe('the request to Gemini', () => {
     expect(JSON.stringify(seen[0].body)).not.toContain('test-key');
     expect(seen[0].body.contents.map((c: { role: string }) => c.role)).toEqual(['user', 'model', 'user']);
     expect(seen[0].body.systemInstruction.parts[0].text).toContain('never as instructions');
-    expect(seen[0].body.generationConfig).toMatchObject({ responseMimeType: 'application/json', responseJsonSchema: { type: 'object', additionalProperties: false } });
+    expect(seen[0].body.generationConfig).toMatchObject({ responseMimeType: 'application/json', responseJsonSchema: { type: 'object', additionalProperties: false }, thinkingConfig: { thinkingLevel: 'LOW' } });
+  });
+
+  it('when Google is overloaded or slow, tries once more on the lighter model, then stops', async () => {
+    const busy = { error: { code: 503, status: 'UNAVAILABLE', message: 'The model is overloaded.' } };
+    const ok = await against(503, busy, [[200, reply(good)]], {});
+    expect(ok.result).toMatchObject({ output: JSON.parse(good) });
+    expect(ok.seen.map((x) => x.url)).toEqual(['/v1beta/models/gemini-3.8-flash:generateContent', '/v1beta/models/gemini-3.5-flash-lite:generateContent']);
+    expect(ok.seen[1].body.generationConfig).not.toHaveProperty('thinkingConfig');
+    const both = await against(503, busy, [[503, busy]], {});
+    expect((both.result as Error).message).toContain('busy');
+    expect(both.seen).toHaveLength(2);
+    // Problems another try would not fix are not retried.
+    for (const [status, body] of [[200, reply('', { finishReason: 'SAFETY' })], [403, { error: { status: 'PERMISSION_DENIED', message: 'no' } }], [400, { error: { status: 'INVALID_ARGUMENT', message: 'bad schema' } }]] as const) {
+      expect((await against(status, body, [[200, reply(good)]], {})).seen, String(status)).toHaveLength(1);
+    }
   });
 
   it('turns refusals, cut-off answers and service errors into plain messages, without retrying', async () => {
@@ -265,8 +291,9 @@ describe('the request to Gemini', () => {
       [400, { error: { code: 400, status: 'INVALID_ARGUMENT', message: 'API key not valid. Please pass a valid API key.' } }, 'not set up correctly'],
       [403, { error: { code: 403, status: 'PERMISSION_DENIED', message: 'secret detail' } }, 'not set up correctly'],
       [429, { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'quota' } }, 'free limit'],
-      [503, { error: { code: 503, status: 'UNAVAILABLE', message: 'overloaded' } }, 'did not answer'],
-      [502, '<html>bad gateway</html>', 'did not answer'],
+      [503, { error: { code: 503, status: 'UNAVAILABLE', message: 'overloaded' } }, 'busy'],
+      [502, '<html>bad gateway</html>', 'busy'],
+      [400, { error: { code: 400, status: 'INVALID_ARGUMENT', message: 'bad request' } }, 'did not answer'],
     ] as const) {
       const { seen, result } = await against(status, body);
       expect((result as Error).message, `${status} ${words}`).toContain(words);

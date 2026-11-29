@@ -8,6 +8,7 @@ import { type Feedback, type Verdict, VERDICT_LABELS } from '../ai/feedbackModel
 import type { Confidence, FollowUp, Signal } from '../ai/signals';
 import { type Concern, concernKey, type FarmCheckReply, runAi, saveCheck, useAiRun, useAiStatus, useCurrency, useFarmSignals, useSavedCheck } from '../ai/store';
 import { formatDateTime } from '../lib/dates';
+import { getJson, setJson } from '../lib/localDb';
 import { useReportInput } from '../reports/useReportInput';
 import { Button, ChipButton, Notice } from '../ui/form';
 import { Card, IconLine, ListGroup, ListRow, SectionHeader } from '../ui/kit';
@@ -20,6 +21,8 @@ import { useSyncRefresh } from '../ui/useSyncRefresh';
 
 const MAX_SHOWN = 3;
 const WEEK_MS = 7 * 86_400_000;
+const AUTO_TRIED = 'ai.autoTried';
+const AUTO_RETRY_MS = 6 * 3_600_000;
 
 function Question({ ask, onAnswer }: { ask: FollowUp; onAnswer: (a: string) => void }) {
   const t = useTheme();
@@ -132,6 +135,10 @@ export default function FarmCheck() {
   useEffect(() => {
     if (started.current || !canRun || !due || !hasRecords) return;
     started.current = true;
+    // After a failed try, not again on its own for a while: "Write my review" is still there.
+    const tried = getJson<string>(AUTO_TRIED);
+    if (tried && Date.now() - Date.parse(tried) < AUTO_RETRY_MS) return;
+    setJson(AUTO_TRIED, new Date().toISOString());
     void check();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when it first becomes possible
   }, [canRun, due, hasRecords]);

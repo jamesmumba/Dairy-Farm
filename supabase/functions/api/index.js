@@ -180,39 +180,51 @@ function send(reply2, result) {
 var mayUse = (service, owner) => service.accounts === "all" || service.accounts.has(owner);
 var GEMINI_MODEL = "gemini-3.8-flash";
 var GEMINI_URL = "https://generativelanguage.googleapis.com";
-var TIMEOUT_MS = 11e4;
+var GEMINI_FALLBACK = "gemini-3.5-flash-lite";
+var FIRST_TRY_MS = 55e3;
+var RETRY_PAUSE_MS = 1e3;
+var SECOND_TRY_MS = 45e3;
 var MAX_OUTPUT_TOKENS = 16e3;
 var AiUnavailable = class extends HttpError {
   constructor(message) {
     super(503, "ai_unavailable", message);
   }
 };
-function gemini({ apiKey, paid = false, demoAccounts = "", model = GEMINI_MODEL, url = GEMINI_URL }) {
-  const call = async ({ system, messages, schema }) => {
+var TryAgain = class extends AiUnavailable {
+};
+function gemini({ apiKey, paid = false, demoAccounts = "", model = GEMINI_MODEL, fallback = GEMINI_FALLBACK, url = GEMINI_URL }) {
+  async function attempt(modelId, timeoutMs, { system, messages, schema }, thinking) {
     let res;
     let body;
     try {
-      res = await fetch(`${url}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      res = await fetch(`${url}/v1beta/models/${encodeURIComponent(modelId)}:generateContent`, {
         method: "POST",
         // In a header, never in the address, so it cannot end up in a log.
         headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
-          generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, responseMimeType: "application/json", responseJsonSchema: schema }
+          generationConfig: {
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+            responseMimeType: "application/json",
+            responseJsonSchema: schema,
+            // Less thinking: these answers are short, and the default made replies slower than the server allows.
+            ...thinking && { thinkingConfig: { thinkingLevel: thinking } }
+          }
         })
       });
-      body = await res.json();
+      body = await res.json().catch(() => ({}));
     } catch (err) {
-      console.error("AI request failed", err.name);
-      throw new AiUnavailable("The AI did not answer. Try again later.");
+      console.error("AI request failed", modelId, err.name);
+      throw new TryAgain("The AI did not answer in time. Try again later.");
     }
     if (!res.ok) {
       const reason2 = body.error?.message ?? "";
-      console.error("AI request refused", res.status, body.error?.status);
+      console.error("AI request refused", modelId, res.status, body.error?.status, reason2.slice(0, 200));
       if (res.status === 401 || res.status === 403 || /api key/i.test(reason2)) throw new AiUnavailable("The AI is not set up correctly on the server.");
-      if (res.status === 429) throw new AiUnavailable("The AI is busy, or has reached its free limit for now. Try again later.");
+      if (res.status === 429) throw new TryAgain("The AI is busy, or has reached its free limit for now. Try again later.");
+      if (res.status >= 500 || res.status === 400 && /thinking/i.test(reason2)) throw new TryAgain("The AI is busy right now. Try again in a few minutes.");
       throw new AiUnavailable("The AI did not answer. Try again later.");
     }
     const candidate = body.candidates?.[0];
@@ -232,10 +244,19 @@ function gemini({ apiKey, paid = false, demoAccounts = "", model = GEMINI_MODEL,
     const u = body.usageMetadata ?? {};
     return {
       output,
-      model: body.modelVersion ?? model,
+      model: body.modelVersion ?? modelId,
       inputTokens: u.promptTokenCount ?? 0,
       outputTokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0)
     };
+  }
+  const call = async (request) => {
+    try {
+      return await attempt(model, FIRST_TRY_MS, request, "LOW");
+    } catch (err) {
+      if (!(err instanceof TryAgain) || !fallback || fallback === model) throw err;
+      await new Promise((r) => setTimeout(r, RETRY_PAUSE_MS));
+      return attempt(fallback, SECOND_TRY_MS, request);
+    }
   };
   const demo = new Set(demoAccounts.split(",").map((id) => id.trim().toLowerCase()).filter(Boolean));
   const everyone = paid || demoAccounts.trim().toLowerCase() === "all";
@@ -404,12 +425,13 @@ var FeedbackItem = z3.object({
   answered_on: isoDate.nullable().optional()
 }).strict();
 var Feedback = z3.object({ items: z3.array(FeedbackItem).min(1).max(100) }).strict();
+var COUNTED = `(status = 'done' or (status = 'running' and created_at > now() - interval '3 minutes'))`;
 var MONTH = `(date_trunc('month', now() at time zone 'utc') at time zone 'utc')`;
 async function usage(client, owner, service) {
   const { rows } = await client.query(
     `select coalesce((select consent_at is not null and consent_for = $2::text from public.ai_settings where owner_id = $1), false) as consented,
-            (select count(*)::int from public.ai_requests where owner_id = $1 and status <> 'failed' and created_at >= ${MONTH}) as used,
-            (select count(*)::int from public.ai_requests where status <> 'failed' and created_at >= ${MONTH}) as total,
+            (select count(*)::int from public.ai_requests where owner_id = $1 and ${COUNTED} and created_at >= ${MONTH}) as used,
+            (select count(*)::int from public.ai_requests where ${COUNTED} and created_at >= ${MONTH}) as total,
             (select count(*)::int from public.ai_requests where owner_id = $1 and status = 'running' and created_at > now() - interval '3 minutes') as running,
             ((date_trunc('month', now() at time zone 'utc') + interval '1 month')::date)::text as resets_on`,
     [owner, service]

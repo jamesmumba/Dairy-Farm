@@ -29,13 +29,15 @@ const FeedbackItem = z
   .strict();
 const Feedback = z.object({ items: z.array(FeedbackItem).min(1).max(100) }).strict();
 
+/** A request counts once answered, or while it may still be running; one the server cut off does not. */
+const COUNTED = `(status = 'done' or (status = 'running' and created_at > now() - interval '3 minutes'))`;
 const MONTH = `(date_trunc('month', now() at time zone 'utc') at time zone 'utc')`;
 
 async function usage(client: Queryable, owner: string, service: string | null) {
   const { rows } = await client.query<{ consented: boolean; used: number; total: number; running: number; resets_on: string }>(
     `select coalesce((select consent_at is not null and consent_for = $2::text from public.ai_settings where owner_id = $1), false) as consented,
-            (select count(*)::int from public.ai_requests where owner_id = $1 and status <> 'failed' and created_at >= ${MONTH}) as used,
-            (select count(*)::int from public.ai_requests where status <> 'failed' and created_at >= ${MONTH}) as total,
+            (select count(*)::int from public.ai_requests where owner_id = $1 and ${COUNTED} and created_at >= ${MONTH}) as used,
+            (select count(*)::int from public.ai_requests where ${COUNTED} and created_at >= ${MONTH}) as total,
             (select count(*)::int from public.ai_requests where owner_id = $1 and status = 'running' and created_at > now() - interval '3 minutes') as running,
             ((date_trunc('month', now() at time zone 'utc') + interval '1 month')::date)::text as resets_on`,
     [owner, service],
