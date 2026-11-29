@@ -27,6 +27,8 @@ export default function More() {
 
       <SectionHeader title="Farm records" />
       <ListGroup>
+        <ListRow icon="clipboard-pulse-outline" title="Farm check" subtitle="What your records show, and a weekly review" href="/farm-check" />
+        <ListRow icon="message-question-outline" title="Ask your farm" subtitle="A question about your animals, milk or money" href="/ask" />
         <ListRow icon="file-chart-outline" title="Reports and exports" subtitle="Herd, milk, health, breeding, money; CSV and PDF" href="/reports" />
         <ListRow icon="bell-outline" tint="straw" title="Notifications" subtitle="Reminders, warnings and problems to fix" href="/reminders" />
         <ListRow icon="history" tint="sky" title="Audit history" subtitle="Corrections, voids, price changes and adjustments" href="/audit" />

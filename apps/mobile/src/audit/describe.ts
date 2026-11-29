@@ -143,6 +143,7 @@ export function describe(e: AuditEntry, ctx: DescribeContext): Described | null 
       sire_identifier: ['Father (bull or semen)'],
       reproductive_status: ['Breeding status', (v) => REPRODUCTIVE_LABELS[v as keyof typeof REPRODUCTIVE_LABELS] ?? String(v)],
       production_status: ['Milk status', (v) => PRODUCTION_LABELS[v as keyof typeof PRODUCTION_LABELS] ?? String(v)],
+      herd_group: ['Group'],
       notes: ['Notes'],
     };
     if (verb === 'created') return { ...base, icon: 'cow', title: `${who} registered`, href, important: false };
@@ -336,6 +337,11 @@ export function describe(e: AuditEntry, ctx: DescribeContext): Described | null 
   if (area === 'export') {
     const report = REPORT_TITLES[String(row.report)] ?? String(row.report ?? 'A report');
     return { ...base, group: 'settings', icon: 'file-export-outline', title: `${report} report exported as ${verb.toUpperCase()}`, reason: null, lines: row.row_count !== undefined ? [`${row.row_count} rows`] : [], href: '/reports', important: true };
+  }
+
+  if (area === 'ai') {
+    const on = verb === 'allowed';
+    return { ...base, group: 'settings', icon: on ? 'shield-check-outline' : 'shield-off-outline', title: on ? 'AI allowed to read farm records' : 'AI stopped from reading farm records', href: '/farm-check', important: true };
   }
 
   if (area === 'account') {

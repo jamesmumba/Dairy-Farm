@@ -10,6 +10,8 @@ import { Chips } from '../ui/Chips';
 import { DateField } from '../ui/DateField';
 import { Notice } from '../ui/form';
 import { router } from 'expo-router';
+import { ExplainThis } from '../ai/parts';
+import { previousRange } from '../production/calc';
 import { Card, Figure, ListGroup, ListRow, SectionHeader } from '../ui/kit';
 import { spacing, type, useTheme } from '../ui/theme';
 
@@ -34,6 +36,22 @@ function Line({ label, value, note, strong, sign }: { label: string; value: stri
 function Rule() {
   const t = useTheme();
   return <View style={{ height: 1, backgroundColor: t.border, marginVertical: spacing.xs }} />;
+}
+
+/** The figures on this screen, for "Explain this": totals only, no customers or payees. */
+export function moneyFacts(s: ReturnType<typeof summarize>, cur: string, range: { from: string; to: string }) {
+  return {
+    from: range.from,
+    to: range.to,
+    milk_sold_l: litres(s.litresCl),
+    sales: money(s.revenueCents, cur),
+    number_of_sales: s.salesCount,
+    expenses: money(s.expensesCents, cur),
+    spent_on: s.byCategory.map((c) => ({ category: CATEGORY_LABELS[c.category], amount: money(c.cents, cur) })),
+    sales_minus_expenses: money(s.operatingResultCents, cur),
+    money_received: money(s.receiptsCents, cur),
+    customers_owe_now: money(s.outstandingCents, cur),
+  };
 }
 
 type Choice = Exclude<Period, 'today'> | 'last_month' | 'custom';
@@ -96,6 +114,12 @@ export default function FinanceSummary() {
                     <Figure label="Owed to you now" value={money(s.outstandingCents, cur)} tone={s.outstandingCents > 0 ? 'danger' : undefined} />
                   </View>
                 </Card>
+
+                <ExplainThis
+                  key={`${cur}:${range.from}:${range.to}`}
+                  about="these figures"
+                  digest={() => ({ facts: moneyFacts(s, cur, range), before: moneyFacts(summarize(cur, previousRange(range).from, previousRange(range).to, f, f.farmDate), cur, previousRange(range)) })}
+                />
 
                 <SectionHeader title="How it adds up" />
                 <Card gap={0}>

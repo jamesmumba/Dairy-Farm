@@ -28,7 +28,7 @@ export type FormValues = Record<string, string | boolean>;
 export interface FieldDef {
   key: string;
   label: string;
-  type: 'text' | 'multiline' | 'date' | 'datetime' | 'bool' | 'choice' | 'animal' | 'int' | 'ints' | 'link';
+  type: 'text' | 'multiline' | 'date' | 'datetime' | 'bool' | 'choice' | 'animal' | 'int' | 'ints' | 'decimal' | 'link';
   hint?: string;
   required?: boolean;
   allowFuture?: boolean;
@@ -66,6 +66,7 @@ const addDays = (date: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
+const validTemperature = (v: string) => /^\d{2}([.,]\d)?$/.test(v.trim()) && Number(v.replace(',', '.')) >= 30 && Number(v.replace(',', '.')) <= 45;
 const s = (v: FormValues, k: string) => (typeof v[k] === 'string' ? (v[k] as string) : '');
 
 // --- Values <-> record ----------------------------------------------------------
@@ -78,6 +79,7 @@ export function toBody(config: CareFormConfig, v: FormValues): Record<string, un
     if (f.type === 'bool') body[f.key] = !!raw;
     else if (f.type === 'int') body[f.key] = raw === '' || raw === undefined ? null : Number(raw);
     else if (f.type === 'ints') body[f.key] = String(raw ?? '').split(',').map((x) => x.trim()).filter(Boolean).map(Number);
+    else if (f.type === 'decimal') body[f.key] = typeof raw === 'string' && raw.trim() !== '' ? raw.trim().replace(',', '.') : null;
     else body[f.key] = typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null;
   }
   return body;
@@ -128,7 +130,8 @@ const health: CareFormConfig = {
     { key: 'confirmed_diagnosis', label: 'Confirmed diagnosis', type: 'text', hint: 'As confirmed by the vet', showIf: (v) => v.condition_status === 'confirmed' },
     { key: 'severity', label: 'Severity', type: 'choice', options: opts(SEVERITY) },
     { key: 'urgent', label: 'Urgent', type: 'bool', hint: 'Shown at the top of the animal’s profile' },
-    { key: 'observations', label: 'Observations', type: 'multiline' },
+    { key: 'temperature_c', label: 'Temperature (°C)', type: 'decimal', hint: 'If you took it, e.g. 39.2' },
+    { key: 'observations', label: 'Observations', type: 'multiline', hint: 'What you see: eating, breathing, dung, udder, walking' },
     { key: 'responsible_person', label: 'Vet or person attending', type: 'text' },
     { key: 'follow_up_on', label: 'Follow up on', type: 'date', allowFuture: true },
     { key: 'recovery_status', label: 'Recovery', type: 'choice', options: opts(RECOVERY), required: true },
@@ -140,7 +143,9 @@ const health: CareFormConfig = {
       ? ['confirmed_diagnosis', 'Enter the diagnosis the vet confirmed']
       : s(v, 'first_symptoms_on') && s(v, 'first_symptoms_on') > s(v, 'reported_on')
         ? ['first_symptoms_on', 'First symptoms cannot be after the report date']
-        : null,
+        : s(v, 'temperature_c').trim() && !validTemperature(s(v, 'temperature_c'))
+          ? ['temperature_c', 'Enter the temperature in °C between 30 and 45, e.g. 39.2']
+          : null,
   summary: (r: HealthRecord) =>
     `${r.confirmed_diagnosis ?? r.suspected_issue ?? 'Health concern'} · ${CONDITION[r.condition_status]} · ${RECOVERY[r.recovery_status]}${r.urgent ? ' · urgent' : ''}`,
 };

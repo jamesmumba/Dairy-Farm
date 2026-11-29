@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { pgAccounts } from '../src/accounts.js';
+import type { AppDeps } from '../src/app.js';
 import { testApp } from './inject.js';
 import { fakePhotos, verifyToken } from './fixtures.js';
 import { testDb } from './pglite.js';
 
 /** The real app on real Postgres (PGlite, all migrations); only tokens and storage are faked. */
-export async function harness() {
+export async function harness(extra: Pick<AppDeps, 'ai' | 'aiLimits'> = {}) {
   const db = await testDb();
   const storage = fakePhotos();
   const receiptStorage = fakePhotos();
@@ -15,6 +16,7 @@ export async function harness() {
     db,
     photos: storage.photos,
     receipts: receiptStorage.photos,
+    ...extra,
   });
 
   /** A new farmer with their own auth user; returns a request helper bound to their token. */

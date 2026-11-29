@@ -293,3 +293,14 @@ screen says why. Signing in again starts a new session and clears the mark.
 
 `decline_rule` on `PATCH /v1/me` is `{ recent_days 3–30, baseline_days 3–60, threshold_pct 5–80, min_days ≤ both periods }`.
 The default is `{ 7, 7, 20, 4 }`.
+
+## AI (Farm check)
+
+| Route | What it does |
+|---|---|
+| `GET /v1/ai/status` | `{available, consented, used, limit, resets_on, company, may_train}` |
+| `POST /v1/ai/consent` `{allow, may_train?}` | Allows or stops the AI; audited. `may_train` is the terms the farmer was shown: 409 `ai_terms_changed` if they are not the current ones |
+| `POST /v1/ai/run` `{kind, digest, question?, history?}` | `kind`: `farm_check`, `ask`, `explain`, `vet_note`. Errors: 403 `ai_consent_required`, 409 `ai_busy`, 429 `ai_limit`, 503 `ai_unavailable` |
+| `GET`/`POST /v1/ai/feedback` | The farmer's verdicts and tapped answers, merged by `concern_key` |
+
+`cattle.herd_group` (text) and health records' `temperature_c` (30 to 45, one decimal) are optional fields.

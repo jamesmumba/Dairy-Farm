@@ -103,3 +103,7 @@ Fill in on real phones before release. Record the device, OS version, date, resu
 | M12 | Sign in on a second phone: the first shows *New phone signed in* and both appear under Security › Signed-in phones. Sign the second out from the first: within a sync it returns to the sign-in screen with *Signed out from another phone* | | |
 | M10 | App lock: turn on, background more than 5 minutes, unlock with biometrics or passcode | | |
 | M11 | CSV opens in Excel / Google Sheets with correct columns. The PDF is readable when printed | | |
+
+## Farm check
+
+`apps/mobile/test/testFarm.ts` makes farms with one known problem each. `signals.test.ts` compares the older warnings with the combined signals on 40 farms of each kind (`SHOW_FARMS=1 npx vitest run test/signals.test.ts` prints the table). `npm run ai-eval` in `apps/api` measures the AI on the same farms; it sends real requests to Gemini and is not part of the tests. The farms and the words in their notes were written alongside the rules, so the figures show that the rules work as designed, not how accurate they are on a real farm.

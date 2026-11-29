@@ -28,9 +28,19 @@ Only you, when signed in. Every request is checked against your account on the s
 
 You decide what leaves the app. Reports are shared as CSV or PDF files only when you tap *Share*. The app first warns that the file contains farm records (and customer details for the money report). Each export is recorded in your audit history.
 
+## The AI (Farm check, Ask your farm, Explain this, vet note)
+
+Farm check's own findings are worked out on the phone and send nothing. The AI is off until you tap *Allow*, and you can stop it at any time in Farm check; both are kept in your audit history.
+
+* **What is sent, only when you use it:** a summary of your animals, milk, health and care notes, money totals and earlier answers, to Google (the Gemini API) through the Dairy Farm API. Opening Farm check writes a new review when the last is over a week old.
+* **What is left out:** customers, payees and sellers, phone numbers, addresses, photos, medicine directions, your own name and contact details. Customers' names and phone numbers are removed from your notes. Other names you typed into notes, such as a vet's, may be included.
+* **What this service keeps:** whether you allowed it, how many requests you made, and your verdicts and tapped answers. Not the questions you typed, not the answers, not the summary. Google handles what it receives under its own terms. **On Gemini's free tier, Google may use what is sent to improve its products, and people may read it**; with billing on, it may not. While the free tier is in use, the AI is switched on only for made-up demo farms. The app says which applies before you allow it, and asks again if it changes.
+* **What it can do:** read only. It cannot change records. Doses are removed from its answers, and a concern that names no record of yours is not shown. It can still be wrong.
+
 ## Your choices
 
 * **Export:** Reports › choose a report › Share CSV or PDF, for any period.
+* **AI:** allow or stop it in Farm check. Everything else works without it.
 * **Correct:** records can be corrected, with the change kept in the history.
 * **Delete your account:** More › Delete account. After confirming with you, the operator erases all your records, photos and your sign-in. An anonymous note that a deletion happened (dates and a row count only) is kept. Backups containing your data expire within 30 days.
 * **App lock:** use your phone's fingerprint, face or screen lock to protect the app on a shared phone.

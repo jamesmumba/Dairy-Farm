@@ -260,6 +260,7 @@ export default function AnimalProfile() {
             value={a.birth_date ? `${a.birth_date_estimated ? 'About ' : ''}${formatDate(a.birth_date, dateFmt)}` : null}
             onPress={birth ? () => open({ pathname: '/care/[kind]/[id]', params: { kind: 'calving', id: birth.id } }) : undefined}
           />
+          <Row label="Group" value={a.herd_group} />
           <Row label="Mother" value={nameOf(a.dam_id)} onPress={parentLink(a.dam_id)} />
           <Row label="Father" value={nameOf(a.sire_id) ?? a.sire_identifier} onPress={parentLink(a.sire_id)} />
           <Row label="Acquired" value={a.acquisition_date ? formatDate(a.acquisition_date, dateFmt) + (a.acquisition_source ? ` from ${a.acquisition_source}` : '') : a.acquisition_source} />
@@ -269,6 +270,7 @@ export default function AnimalProfile() {
         <ListGroup>
           <ListRow icon="camera-outline" title={busy ? 'Saving photo…' : photo ? 'Take a new photo' : 'Take a photo'} onPress={() => choosePhoto('camera')} />
           <ListRow icon="image-outline" title="Choose photo from phone" onPress={() => choosePhoto('library')} />
+          <ListRow icon="medical-bag" title="Vet summary" subtitle="One page to show or send to your vet" onPress={() => open({ pathname: '/vet-summary/[id]', params: { id: a.id } })} />
           <ListRow icon="swap-horizontal" title={a.status === 'active' ? 'Sold, died or left the farm' : 'Change status'} href={{ pathname: '/animal/[id]/status', params: { id: a.id } }} />
           <ListRow icon="delete-outline" tint="red" title="Delete" subtitle="Only if entered by mistake" onPress={confirmDelete} />
         </ListGroup>

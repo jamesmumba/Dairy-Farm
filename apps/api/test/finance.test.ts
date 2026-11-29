@@ -144,6 +144,29 @@ describe('sales', () => {
     expect((await s.call('POST', '/v1/stock/movements', { id: randomUUID(), kind: 'calf_feeding', quantity: '10', movement_date: '2026-10-31' })).statusCode).toBe(201);
   });
 
+  it('lets a sale be corrected when stock is below 10 L, unless the correction takes more milk', async () => {
+    const s = await shop('25');
+    const sale = (await s.sell({ quantity: '15' })).json();
+    // Farm use takes stock down to 2 L, below what a new sale must leave.
+    expect((await s.call('POST', '/v1/stock/movements', { id: randomUUID(), kind: 'calf_feeding', quantity: '8', movement_date: '2026-10-06' })).statusCode).toBe(201);
+    const correct = (id: string, changes: object) => s.call('POST', `/v1/milk-sales/${id}/correct`, { new_id: randomUUID(), reason: 'Typed wrongly', ...changes });
+
+    // More milk, or the same milk on an earlier day, would draw stock down further.
+    expect((await correct(sale.id, { quantity: '16' })).json()).toMatchObject({ error: 'stock_reserve' });
+    expect((await correct(sale.id, { sale_at: '2026-10-03T08:00:00+02:00' })).json()).toMatchObject({ error: 'stock_reserve' });
+    // A refused correction leaves the sale as it was.
+    expect((await s.call('GET', '/v1/milk-sales')).json().find((x: { id: string }) => x.id === sale.id)).toMatchObject({ status: 'completed', quantity: '15.00' });
+
+    // The price, a later day, or fewer litres take nothing extra.
+    const priced = await correct(sale.id, { price_per_litre: '11' });
+    expect(priced.statusCode).toBe(201);
+    const later = await correct(priced.json().id, { sale_at: '2026-10-07T08:00:00+02:00' });
+    expect(later.statusCode).toBe(201);
+    const fewer = await correct(later.json().id, { quantity: '14' });
+    expect(fewer.statusCode).toBe(201);
+    expect(await stockOn(s, '2026-10-31')).toBe('3.00');
+  });
+
   it('voiding a sale returns the milk to stock and turns money received into credit', async () => {
     const s = await shop();
     const sale = (await s.sell({ amount_paid: '100', payment_method: 'cash' })).json();

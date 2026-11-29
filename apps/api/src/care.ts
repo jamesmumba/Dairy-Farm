@@ -118,7 +118,7 @@ const health: CareEntity = {
   path: 'health-records',
   label: 'Health record',
   columns: `id, cattle_id, first_symptoms_on::text, reported_on::text, observations, suspected_issue, confirmed_diagnosis,
-    condition_status, condition, severity, urgent, responsible_person, follow_up_on::text, recovery_status, notes, ${COMMON}`,
+    condition_status, condition, severity, urgent, temperature_c::text, responsible_person, follow_up_on::text, recovery_status, notes, ${COMMON}`,
   fields: {
     cattle_id: z.uuid(),
     first_symptoms_on: opt(pastDate),
@@ -129,6 +129,13 @@ const health: CareEntity = {
     condition_status: z.enum(['suspected', 'confirmed', 'ruled_out']).optional(),
     severity: opt(z.enum(['low', 'moderate', 'high', 'critical'])),
     urgent: z.boolean().optional(),
+    /** Body temperature in degrees C when it was seen, e.g. "39.8". */
+    temperature_c: opt(
+      z
+        .string()
+        .regex(/^\d{2}(\.\d)?$/, 'Enter the temperature in °C, e.g. 39.2')
+        .refine((t) => Number(t) >= 30 && Number(t) <= 45, 'Enter a temperature between 30 and 45 °C'),
+    ),
     responsible_person: text(120),
     follow_up_on: opt(isoDate),
     recovery_status: z.enum(['ongoing', 'recovering', 'recovered', 'chronic', 'died']).optional(),

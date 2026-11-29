@@ -46,6 +46,14 @@ A short guide to keeping your farm records on your phone.
 
 **Home** shows what needs attention, the herd, milk, sales and money, and what's coming up. **Reminders** lists withdrawals, overdue and upcoming care, unpaid balances and stock problems. Phone notifications arrive at your chosen time, even without internet.
 
+## Farm check
+
+*More › Farm check* shows up to three things your records say are worth a look: several small signs on one animal, the same sign in several animals, or many cows dropping together. This works without internet. Answer its question if it asks one, and tap *Useful*, *Not a problem* or *Vet confirmed*.
+
+If you allow the AI, it also writes a weekly review, answers questions in *Ask your farm*, and explains reports and alerts (*Explain this*). It can be wrong, it never gives doses, and it only reads. You can stop it at the bottom of Farm check.
+
+*Vet summary* (on an animal, under Overview) is one page to show or send to your vet. Two things make Farm check better: the **temperature** on a health concern, and the **group** each animal lives with.
+
 ## 7. Working without internet
 
 Everything works offline. Your records are saved on the phone and sent to your account when you're connected. The bar at the top tells you which:

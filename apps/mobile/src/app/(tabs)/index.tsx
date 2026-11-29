@@ -8,6 +8,7 @@ import { ReminderRow, useQuickActions } from '../../care/QuickActions';
 import { REMINDER_ICON } from '../../care/reminderIcon';
 import { useReminders } from '../../care/useReminders';
 import { money, summarize as summarizeMoney, toCents } from '../../finance/calc';
+import { useFarmSignals } from '../../ai/store';
 import { useFinance } from '../../finance/useFinance';
 import { addDays, dailyTotals, litres, perAnimal, periodRange, summarize } from '../../production/calc';
 import { dayLabel, L } from '../../production/format';
@@ -92,6 +93,8 @@ export default function Home() {
   const f = useFinance();
   const { reminders, names } = useReminders();
   const quick = useQuickActions();
+  // Spreads already appear with the outbreak warnings.
+  const noticed = useFarmSignals().filter((s) => s.kind !== 'spread');
   const [choice, setChoice] = useState<'today' | 'week' | 'month'>('week');
   const [milkChart, setMilkChart] = useState<'daily' | 'cow'>('daily');
 
@@ -137,12 +140,15 @@ export default function Home() {
       {syncWorthShowing ? <SyncStatus /> : null}
 
       {/* What needs the farmer today comes first, above the shortcuts. */}
-      {outbreaks.length > 0 || withdrawals > 0 || missingMilk.length > 0 || attentionRows.length > 0 ? (
+      {outbreaks.length > 0 || noticed.length > 0 || withdrawals > 0 || missingMilk.length > 0 || attentionRows.length > 0 ? (
         <View style={{ gap: spacing.sm }}>
           <SectionHeader title="Needs attention" action={attention.size > 3 ? `All ${attention.size}` : undefined} onAction={() => router.push('/reminders')} />
           <ListGroup>
             {outbreaks.map((r) => (
               <ListRow key={r.key} icon={REMINDER_ICON.outbreak} tint="red" title={r.title} subtitle={r.detail} href={r.href as Href} />
+            ))}
+            {noticed.slice(0, 2).map((s) => (
+              <ListRow key={s.key} icon="clipboard-pulse-outline" tint="straw" title={s.title} subtitle={s.detail} href="/farm-check" />
             ))}
             {withdrawals > 0 ? (
               <ListRow icon="water-off-outline" tint="red" title={`${withdrawals} milk withdrawal${withdrawals === 1 ? '' : 's'}`} subtitle="This milk is not for sale" href="/reminders" />
@@ -266,7 +272,7 @@ export default function Home() {
         <BarChart title="Payments received per day" bars={payBars} format={fmtMoney} height={64} max={moneyMax} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg }}>
           <Pressable accessibilityRole="button" onPress={() => router.push('/day')} style={{ minHeight: minTouch - 8, justifyContent: 'center' }}>
-            <Text style={{ color: t.primary, ...type.link }}>Today's money ›</Text>
+            <Text style={{ color: t.primary, ...type.link }}>Today’s money ›</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => router.push('/finance')} style={{ minHeight: minTouch - 8, justifyContent: 'center' }}>
             <Text style={{ color: t.primary, ...type.link }}>Money summary ›</Text>

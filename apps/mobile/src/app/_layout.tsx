@@ -114,6 +114,9 @@ function Gate() {
           <Stack.Screen name="expenses/new" options={{ ...header, title: 'New expense' }} />
           <Stack.Screen name="expenses/[id]" options={{ ...header, title: 'Expense' }} />
           <Stack.Screen name="finance" options={{ ...header, title: 'Money summary' }} />
+          <Stack.Screen name="farm-check" options={{ ...header, title: 'Farm check' }} />
+          <Stack.Screen name="ask" options={{ ...header, title: 'Ask your farm' }} />
+          <Stack.Screen name="vet-summary/[id]" options={{ ...header, title: 'Vet summary' }} />
           <Stack.Screen name="day" options={{ ...header, title: 'Money by day' }} />
           <Stack.Screen name="prices" options={{ ...header, title: 'Milk prices' }} />
           <Stack.Screen name="audit" options={{ ...header, title: 'Audit history' }} />

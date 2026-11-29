@@ -2,6 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ExplainThis } from '../ai/parts';
 import { currenciesOn, dayMoney, money, summarize, toCents } from '../finance/calc';
 import { CATEGORY_LABELS, METHOD_LABELS } from '../finance/model';
 import { useFinance } from '../finance/useFinance';
@@ -53,6 +54,11 @@ export default function DayMoney() {
   const name = (id: string) => f.customers.find((c) => c.id === id)?.name ?? 'Customer';
   const isToday = day === f.today;
   const week = Array.from({ length: 7 }, (_, i) => addDays(f.today, -i));
+  /** One day's totals for "Explain this": no customers or payees. */
+  const dayFacts = (cur: string, d: string) => {
+    const s = summarize(cur, d, d, f, f.farmDate);
+    return { day: d, milk_sold_l: litres(s.litresCl), sales: money(s.revenueCents, cur), number_of_sales: s.salesCount, expenses: money(s.expensesCents, cur), spent_on: s.byCategory.map((c) => ({ category: CATEGORY_LABELS[c.category], amount: money(c.cents, cur) })), made: money(s.operatingResultCents, cur), money_received: money(s.receiptsCents, cur) };
+  };
 
   return (
     <ScrollView ref={scroll} style={{ backgroundColor: t.background }} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }}>
@@ -87,6 +93,7 @@ export default function DayMoney() {
               </View>
             </Card>
 
+            {quiet ? null : <ExplainThis key={`${cur}:${day}`} about="this day’s figures" digest={() => ({ facts: dayFacts(cur, day), before: week.filter((w) => w < day).map((w) => dayFacts(cur, w)) })} />}
             {quiet ? (
               <Text style={{ color: t.textMuted, ...type.bodySmall }}>No sales, payments or expenses recorded on this day.</Text>
             ) : (

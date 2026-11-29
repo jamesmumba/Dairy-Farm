@@ -10,7 +10,7 @@ import type { FinanceData } from '../finance/repo';
 import { formatDate, formatDateTime } from '../lib/dates';
 import { addDays, dailyTotals, decline, type DeclineRule, highLow, litres, type MilkRow, perAnimal, perBreed, previousRange, summarize } from '../production/calc';
 
-export type ReportId = 'herd' | 'production' | 'health' | 'herd-health' | 'reproduction' | 'vaccination' | 'finance';
+export type ReportId = 'herd' | 'production' | 'health' | 'herd-health' | 'reproduction' | 'vaccination' | 'finance' | 'vet-summary';
 
 export interface Column {
   key: string;

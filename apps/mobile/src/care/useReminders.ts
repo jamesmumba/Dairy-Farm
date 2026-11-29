@@ -13,6 +13,8 @@ import { useDismissedDuplicates } from './duplicatesStore';
 import { useHiddenReminders } from './hiddenReminders';
 import { newDeviceReminders } from '../lib/devices';
 import { useDevices } from '../lib/devicesStore';
+import { readFeedback, syncFeedback } from '../ai/feedback';
+import { diseaseWatch, spreadSignals } from '../ai/signals';
 import { syncInboxReads } from './inbox';
 import { type AlertLog, MAX_NOTIFICATIONS, planAlerts, planNotifications } from './plan';
 import { computeReminders, type Reminder } from './reminders';
@@ -42,6 +44,7 @@ export function useReminders() {
   const devices = useDevices();
   const hidden = useHiddenReminders();
   const notMilked = useNotMilked();
+  const feedback = useLocal(readFeedback);
   const timeZone = account?.time_zone;
   const rule = account?.decline_rule ?? DEFAULT_DECLINE_RULE;
   return useMemo(() => {
@@ -95,13 +98,17 @@ export function useReminders() {
           },
         ]
       : [];
+    // Disease watch: the same sign in several animals, also when it is only in the notes.
+    const careReminders = computeReminders(care, active, now);
+    const spreads = spreadSignals({ animals: cows.filter((a) => a.status === 'active'), milk, care, declineRule: rule, today }, feedback).filter((s) => feedback[s.key]?.verdict !== 'not_a_problem');
+    const watch = diseaseWatch(spreads, careReminders.filter((r) => r.kind === 'outbreak'), today);
     // Two phones adding the same customer or untagged animal while offline.
     const duplicates = findDuplicates(finance.customers, animals.map((a) => a.data), dismissedDuplicates, today);
-    const reminders = [...sync, ...duplicates, ...newDeviceReminders(devices, now, today), ...computeReminders(care, active, now), ...declines, ...missing, ...financeReminders(finance, milk, today, farmDate)].filter((r) => !hidden.has(r.key)).sort(
+    const reminders = [...sync, ...duplicates, ...newDeviceReminders(devices, now, today), ...watch, ...careReminders, ...declines, ...missing, ...financeReminders(finance, milk, today, farmDate)].filter((r) => !hidden.has(r.key)).sort(
       (a, b) => order[a.urgency] - order[b.urgency] || a.due.localeCompare(b.due),
     );
     return { reminders, names };
-  }, [care, animals, finance, milk, timeZone, failed, rule, dismissedDuplicates, devices, hidden, notMilked]);
+  }, [care, animals, finance, milk, timeZone, failed, rule, dismissedDuplicates, devices, hidden, notMilked, feedback]);
 }
 
 export type NotificationStatus = { state: 'scheduled'; count: number; at: string } | { state: 'denied' } | { state: 'off' } | { state: 'none' };
@@ -124,10 +131,8 @@ export function useNotificationScheduler() {
   const { account } = useAuth();
   // Read marks for the inbox travel with each sync, so other phones on the account agree.
   useEffect(() => {
-    const remove = addPullHook(syncInboxReads);
-    return () => {
-      remove();
-    };
+    const removers = [addPullHook(syncInboxReads), addPullHook(syncFeedback)];
+    return () => removers.forEach((remove) => remove());
   }, []);
   const { reminders, names } = useReminders();
   const prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...account?.notification_prefs };

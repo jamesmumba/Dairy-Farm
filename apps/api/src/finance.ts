@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { audit, type DbClient, type Queryable } from './db.js';
 import { HttpError } from './http.js';
 import { CURRENCIES } from './profile.js';
-import { farmDate, insertMovement, requireSaleStock } from './stock.js';
+import { farmDate, insertMovement, requireSaleStock, requireStock } from './stock.js';
 import { decimal, pastDate, reason, text } from './validation.js';
 
 // Money is NUMERIC in the database and a decimal string in JSON. Comparisons in code use
@@ -273,7 +273,8 @@ export const SaleCorrect = z
 
 type SaleInput = z.infer<typeof SaleCreate>;
 
-async function insertSale(client: DbClient, owner: string, input: SaleInput, correctsId: string | null) {
+/** `corrects` is the sale this one replaces, already voided (so its milk is back in stock). */
+async function insertSale(client: DbClient, owner: string, input: SaleInput, corrects: { id: string; quantity: string; sale_at: string | Date } | null) {
   await getCustomer(client, owner, input.customer_id, true);
   const listed = input.price_per_litre ? null : await listPrice(client, owner, input.currency, input.sale_at);
   if (!input.price_per_litre && !listed) {
@@ -289,7 +290,11 @@ async function insertSale(client: DbClient, owner: string, input: SaleInput, cor
   if (cents(paid) > 0 && !input.payment_method) throw new HttpError(400, 'validation_failed', 'Choose how the customer paid.', { field: 'payment_method' });
 
   const date = await farmDate(client, owner, input.sale_at);
-  await requireSaleStock(client, owner, date, input.quantity);
+  // A correction that takes no more milk, and no earlier, leaves no day with less than before: the reserve
+  // is for new sales, so fixing a price or a customer must not be refused because stock has since run low.
+  const takesNoMore =
+    corrects && Number(input.quantity) <= Number(corrects.quantity) && date >= (await farmDate(client, owner, new Date(corrects.sale_at).toISOString()));
+  await (takesNoMore ? requireStock : requireSaleStock)(client, owner, date, input.quantity);
 
   const { rows } = await client.query(
     `insert into public.milk_sales (id, owner_id, customer_id, sale_at, quantity, price_per_litre, currency, total, price_id, price_source,
@@ -308,7 +313,7 @@ async function insertSale(client: DbClient, owner: string, input: SaleInput, cor
       input.price_per_litre ? 'override' : 'list',
       input.payment_method ?? null,
       input.notes ?? null,
-      correctsId,
+      corrects?.id ?? null,
     ],
   );
   // Same id as the sale, so the app can match its offline copy to the server's movement.
@@ -378,7 +383,7 @@ export async function correctSale(client: DbClient, owner: string, actor: string
     payment_id: changes.payment_id as string | undefined,
     notes: (changes.notes as string | null | undefined) ?? before.notes,
   };
-  const corrected = await insertSale(client, owner, next, id);
+  const corrected = await insertSale(client, owner, next, { id, quantity: before.quantity, sale_at: before.sale_at });
   if (next.customer_id !== before.customer_id || next.currency !== before.currency) await allocate(client, owner, before.customer_id, before.currency);
   const keys = ['customer_id', 'quantity', 'price_per_litre', 'currency', 'total', 'sale_at', 'payment_method'] as const;
   await audit(client, {

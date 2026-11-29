@@ -21,6 +21,8 @@ export interface HealthRecord extends Common {
   condition?: keyof typeof CONDITION_LABELS | null;
   severity: 'low' | 'moderate' | 'high' | 'critical' | null;
   urgent: boolean;
+  /** Body temperature in degrees C when it was seen. */
+  temperature_c?: string | null;
   responsible_person: string | null;
   follow_up_on: string | null;
   recovery_status: 'ongoing' | 'recovering' | 'recovered' | 'chronic' | 'died';

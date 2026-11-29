@@ -1,6 +1,9 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Text, View } from 'react-native';
+import { animalDigest } from '../../ai/digest';
+import { ExplainThis } from '../../ai/parts';
+import { useCurrency, useFarmSignals } from '../../ai/store';
 import { displayName } from '../../animals/model';
 import { getAnimal, listAnimals } from '../../animals/repo';
 import { CARE_FORMS } from '../../care/forms';
@@ -26,7 +29,10 @@ export default function AlertScreen() {
   const t = useTheme();
   const { cattleId } = useLocalSearchParams<{ cattleId: string }>();
   const { account } = useAuth();
-  const { today } = useReportInput();
+  const input = useReportInput();
+  const { today } = input;
+  const currency = useCurrency();
+  const signals = useFarmSignals();
   const cow = useLocal(() => getAnimal(cattleId), cattleId);
   const animals = useLocal(listAnimals);
   const milk = useLocal(() => listMilk().map((m) => m.data));
@@ -48,6 +54,7 @@ export default function AlertScreen() {
           <Notice tone="attention" title={alert.title}>
             {alert.reason}.
           </Notice>
+          <ExplainThis about="her records" digest={() => ({ facts: { alert: alert.title, reason: alert.reason }, ...animalDigest(input, currency, cattleId, signals).digest })} />
           <SectionHeader title="What to check" />
           <View style={{ gap: spacing.sm }}>
             {alert.steps.map((s, i) => (
@@ -72,6 +79,7 @@ export default function AlertScreen() {
           Her milk is in line with her usual amount, or you have already dealt with the last alert.
         </Notice>
       )}
+      <Button label="Vet summary" variant="secondary" onPress={() => router.push(`/vet-summary/${cattleId}` as Href)} />
       <Button label="Her milk records" variant="secondary" onPress={() => openOrBack({ pathname: '/animal/[id]', params: { id: cattleId } })} />
 
       {actions.length ? (

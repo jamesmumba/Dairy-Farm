@@ -16,12 +16,12 @@ const USUAL_MIN_DAYS = 4;
 
 const validFor = (rows: MilkRow[], cattleId: string) => rows.filter((r) => r.status === 'valid' && r.cattle_id === cattleId);
 
-function sessionsOn(rows: MilkRow[], date: string) {
+export function sessionsOn(rows: MilkRow[], date: string) {
   return new Set(rows.filter((r) => r.production_date === date).map((r) => r.session)).size;
 }
 
 /** The number of milkings a day the cow usually has: the most common count over the usual days. */
-function usualSessions(rows: MilkRow[], from: string, to: string) {
+export function usualSessions(rows: MilkRow[], from: string, to: string) {
   const counts = new Map<number, number>();
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const n = sessionsOn(rows, d);

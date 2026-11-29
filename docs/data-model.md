@@ -190,3 +190,7 @@ Rules:
 
 * **Allocations of voided payments** stay in the table. Balance queries must join to `payments.status = 'completed'`.
 * **First sync volume:** a new phone downloads the full history (about 6 MB per year of milk records for 30 cows). Limiting the initial pull to recent periods is a possible future improvement.
+
+## Farm check
+
+`ai_settings` (consent, and the service it was for), `ai_requests` (one row per request: kind, status, tokens, no content) and `ai_feedback` (verdicts and tapped answers). All are erased with the account. `cattle.herd_group` and `animal_health_records.temperature_c` feed the signals, which are worked out on the phone (`apps/mobile/src/ai/signals.ts`) and not stored.

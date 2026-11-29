@@ -5,6 +5,7 @@ import pg from 'pg';
 import { loadConfig } from './config.js';
 import { supabaseTokenVerifier } from './auth.js';
 import { pgAccounts } from './accounts.js';
+import { gemini } from './aiModel.js';
 import { buildApp } from './app.js';
 import { RECEIPT_BUCKET, supabasePhotos } from './photos.js';
 
@@ -17,6 +18,7 @@ const app = await buildApp({
   db: pool,
   photos: supabasePhotos(config.SUPABASE_URL, config.SUPABASE_SECRET_KEY),
   receipts: supabasePhotos(config.SUPABASE_URL, config.SUPABASE_SECRET_KEY, RECEIPT_BUCKET),
+  ai: config.GEMINI_API_KEY ? gemini({ apiKey: config.GEMINI_API_KEY, paid: config.GEMINI_PAID === 'true', demoAccounts: config.AI_DEMO_ACCOUNTS, model: config.GEMINI_MODEL }) : null,
   trustProxy: config.TRUST_PROXY === 'true',
 });
 

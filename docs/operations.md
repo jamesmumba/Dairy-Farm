@@ -141,3 +141,26 @@ There is no admin console. The farmer installs the app, signs up with their emai
 * Questions go to the support email given in the store listing. Ask for the phone model, app version and what they saw, never their password.
 * Sync problems: ask the farmer to open More › Sync issues. Every rejected change is listed there with its reason and the actions available.
 * Data questions: the audit history (More › Audit history) shows every correction, void, price change, adjustment and export with its reason.
+
+## Farm check and the AI
+
+The AI features are off until the API has a key. Deploy in this order, or new phones will be refused:
+
+1. Apply `supabase/migrations/20261125000001_ai_farm_check.sql`.
+2. Set the secret yourself (never in the repository or the app): Supabase dashboard > Edge Functions > Secrets > `GEMINI_API_KEY` (from Google AI Studio). On the free tier also set `AI_DEMO_ACCOUNTS` to the demo farms' account ids (`farmer_accounts.id`), separated by commas, or `all` while every account is a demo: for everyone else the AI is off, and with none listed it is off for all. Set `GEMINI_PAID` to `true` **only** when that Google project has billing on: it tells farmers their records are not used by Google, and each farmer is asked again. Optional: `GEMINI_MODEL`, `AI_MONTHLY_PER_FARM` (default 40) and `AI_MONTHLY_TOTAL` (default 200) requests a month.
+3. Deploy the API, then release the app. An app with this feature sends `herd_group` and `temperature_c`, which an older API refuses.
+
+**Free tier:** Google's terms (March 2026) say not to send it sensitive, confidential or personal information, and let Google use what is sent. Use it for made-up demo farms only; turn billing on before real farmers use the AI. Apps offered to people in the EEA, UK or Switzerland must use the paid service, and the API is for people aged 18 or over. With billing on, set a budget in Google Cloud too. `public.ai_requests` has the tokens of every request:
+
+```sql
+select date_trunc('month', created_at) as month, kind, count(*), sum(input_tokens) as input, sum(output_tokens) as output
+  from public.ai_requests where status = 'done' group by 1, 2 order by 1, 2;
+```
+
+How often farmers say concerns are right:
+
+```sql
+select source, confidence, verdict, count(*) from public.ai_feedback where verdict is not null group by 1, 2, 3 order by 1, 2, 3;
+```
+
+The model is set in `apps/api/src/aiModel.ts`. Re-run `npm run ai-eval` after changing it or the instructions in `apps/api/src/ai.ts`.

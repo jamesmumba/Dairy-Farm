@@ -57,7 +57,8 @@ export function CareForm({
         return <TextField key={f.key} label={f.label} hint={f.hint} value={str} onChangeText={(v) => set(f.key, v)} error={err} multiline={f.type === 'multiline'} />;
       case 'int':
       case 'ints':
-        return <TextField key={f.key} label={f.label} hint={f.hint} value={str} onChangeText={(v) => set(f.key, v)} error={err} keyboardType={f.type === 'int' ? 'number-pad' : 'numbers-and-punctuation'} />;
+      case 'decimal':
+        return <TextField key={f.key} label={f.label} hint={f.hint} value={str} onChangeText={(v) => set(f.key, v)} error={err} keyboardType={f.type === 'int' ? 'number-pad' : f.type === 'decimal' ? 'decimal-pad' : 'numbers-and-punctuation'} />;
       case 'date':
         return <DateField key={f.key} label={f.label} value={str || null} onChange={(v) => set(f.key, v ?? '')} error={err} allowFuture={f.allowFuture} optional={!f.required} />;
       case 'datetime':

@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "erase-account": "tsx scripts/erase-account.ts",
     "integrity": "tsx scripts/integrity.ts",
+    "ai-eval": "tsx scripts/ai-eval.ts",
     "test:postgres": "vitest run -c vitest.postgres.config.ts",
     "build:edge": "node scripts/build-edge.mjs",
     "pretest": "node scripts/build-edge.mjs"

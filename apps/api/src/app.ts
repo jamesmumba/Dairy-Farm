@@ -9,6 +9,8 @@ import { milkRoutes } from './milkRoutes.js';
 import { careRoutes } from './careRoutes.js';
 import { financeRoutes } from './financeRoutes.js';
 import { notificationRoutes } from './notificationRoutes.js';
+import { aiRoutes, type AiLimits } from './aiRoutes.js';
+import type { AiService } from './aiModel.js';
 import { deviceRoutes, readDevice, recordDevice } from './deviceRoutes.js';
 import { type Db, requestDevice } from './db.js';
 import { HttpError } from './http.js';
@@ -28,6 +30,9 @@ export interface AppDeps {
   db: Db;
   photos: Photos;
   receipts: Photos;
+  /** The AI service; without it the AI features say they are not switched on. */
+  ai?: AiService | null;
+  aiLimits?: AiLimits;
   /** Behind a proxy (Supabase Edge, Fly, Render…): use the forwarded client address for rate limits. */
   trustProxy?: boolean;
   /** Requests per minute per client address. */
@@ -56,7 +61,7 @@ function rateLimiter(max: number, trustProxy: boolean) {
   };
 }
 
-export async function buildApp({ verifyToken, accounts, db, photos, receipts, trustProxy = false, rateLimitPerMinute = 300 }: AppDeps) {
+export async function buildApp({ verifyToken, accounts, db, photos, receipts, ai, aiLimits, trustProxy = false, rateLimitPerMinute = 300 }: AppDeps) {
   const app = new Hono<ApiEnv>();
 
   // Farm and customer data must not be cached by proxies or sniffed as another content type.
@@ -156,6 +161,7 @@ export async function buildApp({ verifyToken, accounts, db, photos, receipts, tr
   financeRoutes(r, { db, receipts });
   notificationRoutes(r, { db });
   deviceRoutes(r, { db });
+  aiRoutes(r, { db, ai, limits: aiLimits });
 
   app.route('/v1', v1);
   return app;

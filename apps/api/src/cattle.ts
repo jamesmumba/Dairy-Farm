@@ -26,6 +26,8 @@ const fields = {
   // 'bred' and 'pregnant' come only from breeding and pregnancy-check records (Stage 5).
   reproductive_status: z.enum(['open', 'not_applicable']).optional(),
   production_status: z.enum(['calf', 'heifer', 'lactating', 'dry', 'not_applicable']).optional(),
+  /** The pen, kraal or grazing group the animal lives with. */
+  herd_group: text(60),
   notes: text(2000),
 };
 
@@ -86,6 +88,7 @@ export interface Cattle {
   sire_identifier: string | null;
   reproductive_status: string;
   production_status: string;
+  herd_group: string | null;
   photo_path: string | null;
   notes: string | null;
   status: string;
@@ -102,7 +105,7 @@ export interface Cattle {
 // Dates and decimals as text: exact values, no time-zone shifts.
 export const CATTLE_COLUMNS = `id, ear_tag, name, breed_id, sex, birth_date::text, birth_date_estimated,
   acquisition_date::text, acquisition_source, purchase_price::text, purchase_currency, weight_kg::text,
-  dam_id, sire_id, sire_identifier, reproductive_status, production_status, photo_path, notes, status,
+  dam_id, sire_id, sire_identifier, reproductive_status, production_status, herd_group, photo_path, notes, status,
   status_date::text, status_details, status_reason, status_health_record_id, deleted_at, version, created_at, updated_at`;
 
 const EDITABLE = Object.keys(fields) as (keyof typeof fields)[];

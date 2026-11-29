@@ -23,6 +23,7 @@ type TextKey =
   | 'dam_id'
   | 'sire_id'
   | 'sire_identifier'
+  | 'herd_group'
   | 'notes';
 type Form = Omit<CattleFields, TextKey> & Record<TextKey | 'age_years' | 'age_months', string>;
 type Errors = Partial<Record<keyof Form, string>>;
@@ -45,12 +46,13 @@ export function emptyFields(currency: string): CattleFields {
     sire_identifier: null,
     reproductive_status: 'not_applicable',
     production_status: 'heifer',
+    herd_group: null,
     notes: null,
   };
 }
 
 function toForm(f: CattleFields): Form {
-  const s = (v: string | null) => v ?? '';
+  const s = (v: string | null | undefined) => v ?? '';
   return {
     ...f,
     ear_tag: s(f.ear_tag),
@@ -65,6 +67,7 @@ function toForm(f: CattleFields): Form {
     dam_id: s(f.dam_id),
     sire_id: s(f.sire_id),
     sire_identifier: s(f.sire_identifier),
+    herd_group: s(f.herd_group),
     notes: s(f.notes),
     age_years: '',
     age_months: '',
@@ -91,6 +94,7 @@ function fromForm(f: Form): CattleFields {
     sire_identifier: n(f.sire_identifier),
     reproductive_status: f.reproductive_status,
     production_status: f.production_status,
+    herd_group: n(f.herd_group ?? ''),
     notes: n(f.notes),
   };
 }
@@ -153,6 +157,7 @@ export function AnimalForm({
   const productionOptions = (Object.keys(PRODUCTION_LABELS) as ProductionStatus[])
     .filter((p) => female || !['lactating', 'dry'].includes(p))
     .map((p) => ({ value: p, label: PRODUCTION_LABELS[p] }));
+  const groups = [...new Set(others.map((a) => a.herd_group).filter((g): g is string => !!g))].sort();
 
   return (
     <>
@@ -202,6 +207,9 @@ export function AnimalForm({
       ) : null}
 
       <TextField label="Weight in kg (optional)" value={form.weight_kg} onChangeText={(weight_kg) => update({ weight_kg })} error={errors.weight_kg} keyboardType="decimal-pad" />
+
+      <TextField label="Group (optional)" hint="The pen, kraal or grazing group it lives with. Helps show if an illness is spreading." value={form.herd_group ?? ''} onChangeText={(herd_group) => update({ herd_group })} maxLength={60} />
+      {groups.length ? <Chips label="Groups you already use" value={form.herd_group || null} options={groups.map((g) => ({ value: g, label: g }))} onChange={(g) => update({ herd_group: g ?? '' })} /> : null}
 
       <ParentPicker label="Mother" sex="female" value={form.dam_id || null} animals={others} excludeId={selfId} onChange={(id) => update({ dam_id: id ?? '' })} />
       <ParentPicker label="Father" sex="male" value={form.sire_id || null} animals={others} excludeId={selfId} onChange={(id) => update({ sire_id: id ?? '' })} />

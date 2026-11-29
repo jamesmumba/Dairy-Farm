@@ -9,7 +9,7 @@ import { MissingRecord } from '../../../ui/ProblemView';
 const FIELDS: (keyof CattleFields)[] = [
   'ear_tag', 'name', 'breed_id', 'sex', 'birth_date', 'birth_date_estimated', 'acquisition_date', 'acquisition_source',
   'purchase_price', 'purchase_currency', 'weight_kg', 'dam_id', 'sire_id', 'sire_identifier', 'reproductive_status',
-  'production_status', 'notes',
+  'production_status', 'herd_group', 'notes',
 ];
 
 export default function EditAnimal() {

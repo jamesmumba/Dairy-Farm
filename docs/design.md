@@ -330,3 +330,10 @@ Other components:
 * Withdrawal restrictions are prominent and stated in words. Pregnancy is never inferred from breeding alone.
 * Forms keep entries after validation or network errors.
 * Contrast, text scaling, screen-reader labels, touch targets and reduced motion are checked on Android and iOS, on small, standard and large phones.
+
+## Farm check
+
+* **At most three concerns**, surest first, or "Nothing new". Each has its evidence, how sure it is (Quite sure, Worth checking, Not sure), one question to tap when a fact is missing, something to do, and "Was this right?".
+* **The app's own findings come first** and work offline. The AI's review is a separate section, dated, and always says it was written by AI and can be wrong.
+* **Explain this** is an expandable row under figures; nothing is sent until it is opened.
+* **Vet summary** is made from records alone. An AI note is optional and labelled as unchecked in the PDF.

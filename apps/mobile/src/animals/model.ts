@@ -30,6 +30,8 @@ export interface Cattle {
   sire_identifier: string | null;
   reproductive_status: ReproductiveStatus;
   production_status: ProductionStatus;
+  /** The pen, kraal or grazing group the animal lives with. */
+  herd_group?: string | null;
   photo_path: string | null;
   notes: string | null;
   status: AnimalStatus;

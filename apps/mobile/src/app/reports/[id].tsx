@@ -9,6 +9,10 @@ import { formatDateTime } from '../../lib/dates';
 import { lastMonthRange, type Period, periodRange } from '../../production/calc';
 import { type Filters, REPORTS, type Table } from '../../reports/build';
 import { exportReport } from '../../reports/exportFile';
+import { buildDigest, reportFacts } from '../../ai/digest';
+import { ExplainThis } from '../../ai/parts';
+import { useFarmSignals } from '../../ai/store';
+import { previousRange } from '../../production/calc';
 import { rangeLabel } from '../../reports/format';
 import { useReportInput } from '../../reports/useReportInput';
 import { useAuth } from '../../state/auth';
@@ -132,6 +136,7 @@ export default function ReportScreen() {
   const [busy, setBusy] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showHow, setShowHow] = useState(false);
+  const signals = useFarmSignals();
   const range =
     period === 'custom' ? custom : period === 'last_month' ? lastMonthRange(input.today) : periodRange(period, input.today);
   const from = range.from;
@@ -264,6 +269,18 @@ export default function ReportScreen() {
             <Text style={{ color: t.textMuted, ...type.secondary }}>Nothing recorded for: {empty.map((x) => x.title.toLowerCase()).join(', ')}.</Text>
           ) : null}
 
+          <ExplainThis
+            key={`${def.id}:${from}:${to}:${JSON.stringify(filters)}`}
+            about="this report"
+            digest={() => {
+              const before = previousRange({ from, to });
+              return {
+                facts: { report: report.title, from, to, ...reportFacts(report) },
+                before: { ...before, lines: reportFacts(def.build(input, { ...filters, ...before })).lines },
+                signals: buildDigest(input, filters.currency, signals).digest.signals,
+              };
+            }}
+          />
           <Expander icon="calculator-variant-outline" label="How these figures are calculated" open={showHow} onToggle={() => setShowHow((v) => !v)} />
           {showHow ? (
             <Card gap={spacing.sm}>
