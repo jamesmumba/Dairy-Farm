@@ -251,7 +251,7 @@ function gemini({ apiKey, paid = false, demoAccounts = "", model = GEMINI_MODEL,
   }
   const call = async (request) => {
     try {
-      return await attempt(model, FIRST_TRY_MS, request, "LOW");
+      return await attempt(model, FIRST_TRY_MS, request, /flash-lite/.test(model) ? "MEDIUM" : "LOW");
     } catch (err) {
       if (!(err instanceof TryAgain) || !fallback || fallback === model) throw err;
       await new Promise((r) => setTimeout(r, RETRY_PAUSE_MS));
@@ -321,7 +321,7 @@ concerns: at most three, most urgent first, and none if nothing needs attention.
 - question: one question whose answer would change what you think, with two to four short answers to tap. If there is none, leave its text and options empty. Do not ask what the records or "answers" already say.
 
 "not_problems" lists concerns the farmer has already dismissed: leave those out unless there is newer evidence.`,
-  ask: `Answer the farmer's question in at most five short sentences. Set enough_data to false if the records cannot answer it, and say what is missing. If the question is not about this farm or its animals, say you can only answer about the farm. If it asks for a diagnosis, medicine or dose, say that is for the vet and give what the records show.`,
+  ask: `Answer the question the farmer has just asked, in at most five short sentences. If it follows on from earlier in the conversation ("is that the only reason?", "what about the others?"), answer that follow-up with something new: never repeat an earlier answer. For questions about milk going up or down, start from milk_summary: say how the week compares, name the cows that changed most, and give the reasons the records support (calving, drying off, a cow not milked, illness, treatment, milk held back for withdrawal, actions taken), and say when the records show no reason. Set enough_data to false if the records cannot answer it, and say what is missing. If the question is not about this farm or its animals, say you can only answer about the farm. If it asks for a diagnosis, medicine or dose, say that is for the vet and give what the records show.`,
   explain: `Explain the figures in "facts" to the farmer. what_changed: one or two sentences comparing them with "before" if it is there. likely_reasons: up to three reasons the records support, each one sentence; none if the records do not show why.`,
   vet_note: `Write a short note to the vet about the animal in the records, five sentences at most: what was seen and when, the milk, what has been given, and anything in the wider herd that looks similar. Facts only.`
 };
@@ -332,7 +332,7 @@ ${JSON.stringify(run.digest)}`;
   for (const h of run.history ?? []) messages.push({ role: "user", content: h.question }, { role: "assistant", content: h.answer });
   messages.push({ role: "user", content: run.question ? `${records}
 
-The farmer asks: ${run.question}` : records });
+The farmer's new question${run.history?.length ? " (a follow-up to the conversation above)" : ""}: ${run.question}` : records });
   const { $schema: _, ...schema } = z.toJSONSchema(OUTPUT[run.kind]);
   return { system: `${RULES}
 

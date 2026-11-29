@@ -61,6 +61,14 @@ describe('checks on the AI’s reply', () => {
     expect(schema).not.toMatch(/maxLength|minLength|pattern|anyOf|\$schema/);
   });
 
+  it('sends earlier turns as a conversation and marks the new question as a follow-up', () => {
+    const r = aiRequest({ kind: 'ask', digest: DIGEST, question: 'Is that the only reason?', history: [{ question: 'Why is milk down?', answer: 'Nomsa is coughing.' }] });
+    expect(r.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(r.messages.at(-1)!.content).toMatch(/follow-up to the conversation above\): Is that the only reason\?$/);
+    expect(r.system).toContain('never repeat an earlier answer');
+    expect(aiRequest({ kind: 'ask', digest: DIGEST, question: 'Why is milk down?' }).messages.at(-1)!.content).not.toContain('follow-up');
+  });
+
   it('refuses an oversized digest and a question-less Ask', () => {
     expect(AiRun.safeParse({ kind: 'farm_check', digest: { x: 'a'.repeat(MAX_DIGEST_CHARS) } }).success).toBe(false);
     expect(AiRun.safeParse({ kind: 'ask', digest: {} }).success).toBe(false);

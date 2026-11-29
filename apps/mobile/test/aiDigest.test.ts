@@ -43,6 +43,10 @@ describe('what is sent to the AI', () => {
     expect(nomsa.milk_l_per_day_last_7).toBeGreaterThan(5);
     expect(careSpend(input, 'ZMW', ago(90)).get('Nomsa')).toBe(70000);
     expect(text).toContain('39.9');
+    const milk = digest.milk_summary as Record<string, unknown>;
+    expect(milk).toMatchObject({ cows_milked_last_7_days: 3, cows_milked_7_days_before: 3 });
+    expect(typeof milk.last_7_days_l).toBe('number');
+    expect((milk.cows_that_changed_most as unknown[]).length).toBeGreaterThan(0);
   });
 
   it('leaves people, contact details and doses out', () => {

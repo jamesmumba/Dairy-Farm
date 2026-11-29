@@ -9,7 +9,7 @@ import { type Cattle, displayName } from '../animals/model';
 import { CONDITION_LABELS, RECOVERY_LABELS } from '../care/model';
 import { summarize as summarizeMoney, toCents } from '../finance/calc';
 import { CATEGORY_LABELS } from '../finance/model';
-import { addDays, dailyTotals, lastMonthRange, litres, perAnimal, periodRange } from '../production/calc';
+import { addDays, dailyTotals, lastMonthRange, litres, perAnimal, periodRange, summarize as summarizeMilk } from '../production/calc';
 import type { Report, ReportInput } from '../reports/build';
 import type { Feedback } from './feedbackModel';
 import type { Signal } from './signals';
@@ -167,7 +167,38 @@ export function buildDigest(input: ReportInput, currency: string, signals: Signa
     .slice(0, 40)
     .map((x) => compact({ ref: ref('W', `${name(x.cattle_id) ?? 'Animal'}: what was done ${x.action_on}`, `/care/action/${x.id}`), ...of(x.cattle_id), on: x.action_on, because: note(x.alert_reason), did: x.action_taken, status: x.status, outcome: note(x.outcome) }));
 
-  // Milk and money
+  // Milk: this week against last, and which cows made the difference, so "why" has facts to stand on
+  const week = summarizeMilk(input.milk, since(7), since(1));
+  const before7 = summarizeMilk(input.milk, since(14), since(8));
+  const moved = [...new Set([...last7.keys(), ...prev7.keys()])]
+    .map((id) => ({ id, now: last7.get(id)?.totalCl ?? 0, was: prev7.get(id)?.totalCl ?? 0 }))
+    .filter((c) => c.now !== c.was)
+    .sort((a, b) => Math.abs(b.now - b.was) - Math.abs(a.now - a.was))
+    .slice(0, 6);
+  const milkSummary = {
+    ref: ref('K', 'Milk production', '/production'),
+    last_7_days_l: num(week.totalCl),
+    the_7_days_before_l: num(before7.totalCl),
+    change_pct: before7.totalCl ? Math.round(((week.totalCl - before7.totalCl) / before7.totalCl) * 100) : null,
+    cows_milked_last_7_days: week.cows,
+    cows_milked_7_days_before: before7.cows,
+    l_per_cow_per_day_last_7: num(week.avgPerCowDayCl),
+    l_per_cow_per_day_before: num(before7.avgPerCowDayCl),
+    held_back_for_withdrawal_last_7_l: num(week.restrictedCl),
+    cows_that_changed_most: moved.map((c) =>
+      compact({
+        animal: animalRef.get(c.id) ?? null,
+        name: name(c.id),
+        last_7_days_l: num(c.now),
+        the_7_days_before_l: num(c.was),
+        change_l: num(c.now - c.was),
+        why_possible: !c.was ? 'started being milked' : !c.now ? 'not milked this week (dried off, sold or not recorded)' : null,
+      }),
+    ),
+    calved_in_last_30_days: live(care.calvings).filter((c) => c.calved_on >= since(30)).map((c) => compact({ animal: animalRef.get(c.dam_id) ?? null, name: name(c.dam_id), calved: c.calved_on })),
+  };
+
+  // Money
   const month = periodRange('month', today);
   const before = lastMonthRange(today);
   const money = (from: string, to: string) => {
@@ -197,6 +228,7 @@ export function buildDigest(input: ReportInput, currency: string, signals: Signa
     pregnancy_checks: pregnancy,
     overdue_vaccinations: overdueDoses.map((v) => compact({ ...of(v.cattle_id), vaccine: v.vaccine_name, due: v.due_on })).slice(0, 40),
     actions_taken: actions,
+    milk_summary: milkSummary,
     milk_l_by_day: dailyTotals(input.milk, since(28), since(1)).filter((d) => d.recorded).map((d) => [d.date, num(d.cl)]),
     money: { ref: ref('M', 'Money summary', '/finance'), this_month_so_far: money(month.from, today), last_month: money(before.from, before.to), customers_owe_now: cents(owed) },
     answers: feedback.filter((f) => f.answer && f.question).slice(0, 20).map((f) => ({ question: f.question, answer: f.answer, on: f.answered_on ?? null })),

@@ -73,7 +73,7 @@ export interface GeminiOptions {
 class TryAgain extends AiUnavailable {}
 
 export function gemini({ apiKey, paid = false, demoAccounts = '', model = GEMINI_MODEL, fallback = GEMINI_FALLBACK, url = GEMINI_URL }: GeminiOptions): AiService {
-  async function attempt(modelId: string, timeoutMs: number, { system, messages, schema }: AiRequest, thinking?: 'LOW'): Promise<AiReply> {
+  async function attempt(modelId: string, timeoutMs: number, { system, messages, schema }: AiRequest, thinking?: 'LOW' | 'MEDIUM'): Promise<AiReply> {
     let res: Response;
     let body: GeminiResponse & { error?: { status?: string; message?: string } };
     try {
@@ -136,7 +136,8 @@ export function gemini({ apiKey, paid = false, demoAccounts = '', model = GEMINI
 
   const call: AiModel = async (request) => {
     try {
-      return await attempt(model, FIRST_TRY_MS, request, 'LOW');
+      // The light model answers in seconds, so it can afford to think more; the larger one was too slow even at low.
+      return await attempt(model, FIRST_TRY_MS, request, /flash-lite/.test(model) ? 'MEDIUM' : 'LOW');
     } catch (err) {
       if (!(err instanceof TryAgain) || !fallback || fallback === model) throw err;
       await new Promise((r) => setTimeout(r, RETRY_PAUSE_MS));

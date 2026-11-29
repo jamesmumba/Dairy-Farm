@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { isAndroid, minTouch, OnCard, radius, shadow, spacing, type, useFieldFill, useTheme } from './theme';
+import { useKeyboardOffset } from './useKeyboardOffset';
 
 /** The app's mark: a cow in a deep green rounded square. Used where there is no navigation header. */
 export function BrandMark({ size = 64 }: { size?: number }) {
@@ -49,12 +50,14 @@ export function FormScreen({
 }) {
   const t = useTheme();
   const navigation = useNavigation();
+  // A pinned footer (milking round, sales) must clear the keyboard too, not just the form.
+  const { attach, onLayout: measureTop, offset: keyboardOffset } = useKeyboardOffset();
   useLayoutEffect(() => {
     if (!standalone) navigation.setOptions({ title });
   }, [navigation, title, standalone]);
   return (
-    <SafeAreaView edges={standalone ? ['top', 'bottom', 'left', 'right'] : ['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: t.background }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <SafeAreaView ref={attach} onLayout={measureTop} edges={standalone ? ['top', 'bottom', 'left', 'right'] : ['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: t.background }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={standalone ? 0 : keyboardOffset}>
         <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
           {standalone ? (
             <View style={{ gap: spacing.md, marginTop: spacing.lg }}>

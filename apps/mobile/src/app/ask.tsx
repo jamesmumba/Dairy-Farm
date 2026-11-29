@@ -10,6 +10,7 @@ import { aiProblem, type AskReply, runAi, useAiStatus, useCurrency, useFarmSigna
 import { useReportInput } from '../reports/useReportInput';
 import { useAuth } from '../state/auth';
 import { minTouch, radius, shadow, spacing, type, useFieldFill, useTheme } from '../ui/theme';
+import { useKeyboardOffset } from '../ui/useKeyboardOffset';
 
 // Ask your farm, as a chat: the farmer's questions on the right, answers from the records on the left with
 // the records they came from. The conversation stays on this screen only; nothing is stored, and the
@@ -153,6 +154,7 @@ export default function Ask() {
   const [messages, setMessages] = useState<Message[]>([]);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const nextId = useRef(1);
+  const { attach, onLayout: measureTop, offset: keyboardOffset } = useKeyboardOffset();
   const ready = !!status?.consented && status.available;
   const canSend = ready && !busy && text.trim().length >= 3;
 
@@ -195,8 +197,8 @@ export default function Ask() {
   const suggestions = IDEAS.filter((i) => i !== lastFarmer?.text);
 
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: t.background }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <SafeAreaView ref={attach} onLayout={measureTop} edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: t.background }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={keyboardOffset}>
         <ScrollView
           ref={scroll}
           keyboardShouldPersistTaps="handled"
