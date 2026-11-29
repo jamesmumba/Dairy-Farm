@@ -28,7 +28,9 @@ export function watchTiles(input: ReportInput, signals: Signal[], reminders: Rem
   const active = new Set(animals.filter((a) => a.status === 'active').map((a) => a.id));
   const cases = casesFrom(care, today, SPREAD_DAYS).filter((c) => active.has(c.record.cattle_id) && (c.tagged.length || c.written.length));
   const withSigns = new Set(cases.map((c) => c.record.cattle_id)).size;
-  const spreads = signals.filter((s) => s.kind === 'spread').length;
+  // The warnings Home and Notifications show: tagged outbreaks and Disease watch alike.
+  const outbreaks = reminders.filter((r) => r.kind === 'outbreak');
+  const spreads = outbreaks.length;
   const open = care.health.filter((h) => !h.deleted_at && active.has(h.cattle_id) && !['recovered', 'died'].includes(h.recovery_status) && h.condition_status !== 'ruled_out');
   const flagged = signals.filter((s) => s.kind === 'animal').length;
   const week = summarize(milk, addDays(today, -7), addDays(today, -1)).totalCl;
@@ -47,8 +49,8 @@ export function watchTiles(input: ReportInput, signals: Signal[], reminders: Rem
       key: 'spread',
       icon: 'virus-outline',
       label: 'Illness spreading',
-      value: spreads ? plural(spreads, 'sign') + ' shared' : 'None seen',
-      note: spreads ? 'The same sign in several animals' : withSigns ? `${plural(withSigns, 'animal')} unwell in ${SPREAD_DAYS} days, nothing shared` : `No signs of illness in ${SPREAD_DAYS} days`,
+      value: spreads ? plural(spreads, 'warning') : 'None seen',
+      note: spreads ? outbreaks[0].title + (spreads > 1 ? ` and ${spreads - 1} more` : '') : withSigns ? `${plural(withSigns, 'animal')} unwell in ${SPREAD_DAYS} days, nothing shared` : `No signs of illness in ${SPREAD_DAYS} days`,
       status: spreads ? 'act' : 'ok',
       href: '/reports/herd-health',
     },

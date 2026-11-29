@@ -10,7 +10,7 @@
 
 import { type Cattle, displayName } from '../animals/model';
 import type { CareData, HealthRecord } from '../care/model';
-import type { Reminder } from '../care/reminders';
+import { OUTBREAK_DAYS, type Reminder } from '../care/reminders';
 import { sessionsOn, suddenDrop, usualSessions } from '../production/alerts';
 import { addDays, decline, type DeclineRule, litres, type MilkRow, perAnimal } from '../production/calc';
 
@@ -125,7 +125,8 @@ export function casesFrom(care: CareData, today: string, days: number): Case[] {
 
 // --- Spread ----------------------------------------------------------------------------------------
 
-export const SPREAD_DAYS = 21;
+/** The same window as the tagged outbreak warning, so the two never disagree about what is recent. */
+export const SPREAD_DAYS = OUTBREAK_DAYS;
 const list = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 const level = (n: number, medium: number, high: number): Confidence => (n >= high ? 'high' : n >= medium ? 'medium' : 'low');
 
@@ -167,7 +168,7 @@ export function spreadSignals(input: SignalInput, answers: Answers = {}): Signal
       stats: [
         { label: 'Animals', value: String(ids.length), tone: 'danger' },
         { label: first === last ? 'Seen on' : 'Over', value: first === last ? first.slice(5).split('-').reverse().join('/') : `${Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000) + 1} days` },
-        { label: 'Same group', value: knownTogether ? 'Yes' : apart ? 'No' : 'Not known' },
+        { label: 'Same group', value: together ? 'Yes' : apart ? 'No' : 'Not known' },
       ],
       steps: [
         REPORTABLE.includes(sign) ? 'Call your vet today. These signs may need reporting to the district vet office.' : 'Keep the sick animals apart from the rest if you can.',

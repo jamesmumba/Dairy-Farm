@@ -74,6 +74,20 @@ describe('disease watch', () => {
     none([health('Nomsa', ago(2), { observations: 'Off her feed' }), health('Chanda', ago(1), { observations: 'Off her feed' })]);
   });
 
+  it('looks back as far as the tagged outbreak warning, so the two agree', () => {
+    const care = { ...emptyCare(), health: [health('Nomsa', ago(25), { condition: 'diarrhoea' }), health('Chanda', ago(24), { condition: 'diarrhoea' })] };
+    expect(spreadSignals(input({ care }))).toHaveLength(1);
+    const outbreaks = computeReminders(care, new Set(['Nomsa', 'Chanda']), new Date(`${TODAY}T08:00:00Z`)).filter((r) => r.kind === 'outbreak');
+    expect(outbreaks).toHaveLength(1);
+  });
+
+  it('counts the farmer saying they live together in the figures too', () => {
+    const care = { ...emptyCare(), health: [health('Nomsa', ago(2), { condition: 'diarrhoea' }), health('Chanda', ago(1), { condition: 'diarrhoea' })] };
+    const s = spreadSignals(input({ care }))[0];
+    expect(s.stats.find((x) => x.label === 'Same group')!.value).toBe('Not known');
+    expect(spreadSignals(input({ care }), { [s.key]: { answer: 'Yes' } })[0].stats.find((x) => x.label === 'Same group')!.value).toBe('Yes');
+  });
+
   it('counts a high temperature as fever', () => {
     const care = { ...emptyCare(), health: [health('Nomsa', ago(2), { temperature_c: '40.1' }), health('Chanda', ago(1), { temperature_c: '39.7' }), health('Inonge', ago(1), { temperature_c: '38.8' })] };
     expect(spreadSignals(input({ care }))[0]).toMatchObject({ sign: 'fever', cattleIds: ['Nomsa', 'Chanda'] });

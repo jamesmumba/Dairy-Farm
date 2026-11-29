@@ -8,14 +8,14 @@ import { saveFeedback, useFeedback } from '../ai/feedback';
 import type { Feedback } from '../ai/feedbackModel';
 import { AllowAi, confirmStop, RefLinks, UncheckedNote, UsageMeter } from '../ai/parts';
 import { WatchGrid } from '../ai/watch';
-import { watchTiles } from '../ai/watchTiles';
+import { type Tile, watchTiles } from '../ai/watchTiles';
 import { useReminders } from '../care/useReminders';
 import type { Signal } from '../ai/signals';
 import { concernKey, type FarmCheckReply, runAi, saveCheck, useAiRun, useAiStatus, useCurrency, useFarmSignals, useSavedCheck } from '../ai/store';
 import { displayName } from '../animals/model';
 import { formatDateTime } from '../lib/dates';
 import { getJson, setJson } from '../lib/localDb';
-import { addDays, dailyTotals, summarize } from '../production/calc';
+import { addDays, dailyTotals } from '../production/calc';
 import { dayLabel, L } from '../production/format';
 import { useReportInput } from '../reports/useReportInput';
 import { BarChart } from '../ui/BarChart';
@@ -33,20 +33,37 @@ const AUTO_TRIED = 'ai.autoTried';
 const AUTO_RETRY_MS = 6 * 3_600_000;
 const KIND_ICON = { spread: 'virus-outline', animal: 'cow', herd_drop: 'chart-line-variant' } as const;
 
-/** The deep green summary at the top: how many things need a look, and how the farm is doing. */
-function Summary({ count, checked, chips }: { count: number; checked: string | null; chips: { icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; text: string }[] }) {
+/**
+ * The deep green summary at the top. It agrees with everything below it: the concerns, and the tiles of
+ * "What Farm check watched" (so it never says "All clear" above a red tile).
+ */
+function Summary({ count, tiles }: { count: number; tiles: Tile[] }) {
   const t = useTheme();
+  const n = (s: Tile['status']) => tiles.filter((x) => x.status === s).length;
+  const [act, look, ok] = [n('act'), n('look'), n('ok')];
+  const [headline, sub] = count
+    ? [`${count} thing${count === 1 ? '' : 's'} worth a look`, 'Most urgent first.']
+    : act
+      ? [`${act} need${act === 1 ? 's' : ''} action`, 'No new concerns, but see the red tiles below.']
+      : look
+        ? ['All fine', `${look} thing${look === 1 ? '' : 's'} to keep an eye on below.`]
+        : ['All clear', 'Nothing in your records needs you right now.'];
+  const chips = [
+    { icon: 'alert-octagon' as const, text: `${act} need${act === 1 ? 's' : ''} action`, show: act },
+    { icon: 'alert-circle' as const, text: `${look} worth a look`, show: look },
+    { icon: 'check-circle' as const, text: `${ok} fine`, show: ok },
+  ].filter((c) => c.show);
   return (
     <View style={{ backgroundColor: t.hero, borderRadius: radius.card, padding: spacing.md + 4, gap: spacing.md, ...shadow }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
-          <MaterialCommunityIcons name={count ? 'clipboard-alert-outline' : 'clipboard-check-outline'} size={28} color={t.onHero} importantForAccessibility="no" />
+          <MaterialCommunityIcons name={count || act ? 'clipboard-alert-outline' : 'clipboard-check-outline'} size={28} color={t.onHero} importantForAccessibility="no" />
         </View>
         <View style={{ flex: 1, gap: 2 }} accessible>
           <Text accessibilityRole="header" style={{ color: t.onHero, ...type.headline }}>
-            {count ? `${count} thing${count === 1 ? '' : 's'} worth a look` : 'All clear'}
+            {headline}
           </Text>
-          <Text style={{ color: t.heroMuted, ...type.bodySmall }}>{count ? 'Most urgent first.' : 'Nothing in your records adds up to a concern.'}</Text>
+          <Text style={{ color: t.heroMuted, ...type.bodySmall }}>{sub}</Text>
         </View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -102,12 +119,8 @@ export default function FarmCheck() {
     saveFeedback({ concern_key: key, source, confidence, title, ...f });
 
   // The farm at a glance: animals, open health concerns, and milk this week against last.
-  const { today, care, animals, milk } = input;
-  const active = animals.filter((a) => a.status === 'active').length;
-  const openHealth = care.health.filter((h) => !h.deleted_at && !['recovered', 'died'].includes(h.recovery_status) && h.condition_status !== 'ruled_out').length;
-  const week = summarize(milk, addDays(today, -7), addDays(today, -1)).totalCl;
-  const before = summarize(milk, addDays(today, -14), addDays(today, -8)).totalCl;
-  const change = before ? Math.round(((week - before) / before) * 100) : null;
+  const { today, milk } = input;
+  const tiles = watchTiles(input, signals, reminders);
 
   const aiConcerns = (saved?.reply.concerns ?? [])
     .map((c) => ({ c, key: concernKey(c, saved!.reply.generated_at) }))
@@ -154,15 +167,7 @@ export default function FarmCheck() {
 
   return (
     <ScrollView refreshControl={<RefreshControl {...refreshControl} />} style={{ backgroundColor: t.background }} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }}>
-      <Summary
-        count={total}
-        checked={saved ? formatDateTime(saved.reply.generated_at) : null}
-        chips={[
-          { icon: 'cow', text: `${active} animals` },
-          { icon: 'stethoscope', text: `${openHealth} open concern${openHealth === 1 ? '' : 's'}` },
-          ...(change !== null ? [{ icon: (change >= 0 ? 'trending-up' : 'trending-down') as 'trending-up', text: `Milk ${change >= 0 ? '+' : ''}${change}% this week` }] : []),
-        ]}
-      />
+      <Summary count={total} tiles={tiles} />
       {status?.consented ? <AskBar /> : null}
 
       <AllowAi status={status} allow={allow} />
@@ -249,7 +254,7 @@ export default function FarmCheck() {
       ))}
 
       <SectionHeader title="What Farm check watched" />
-      <WatchGrid tiles={watchTiles(input, signals, reminders)} />
+      <WatchGrid tiles={tiles} />
       <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
         <MaterialCommunityIcons name="cellphone-check" size={18} color={t.textMuted} importantForAccessibility="no" />
         <Text style={{ flex: 1, color: t.textMuted, ...type.caption }}>Worked out on this phone, also offline. It does not diagnose: when in doubt, call your vet.</Text>

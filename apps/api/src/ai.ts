@@ -68,7 +68,7 @@ const TASK: Record<AiKind, string> = {
 
 summary: two to four short sentences on how the farm is doing: milk, health, money.
 
-concerns: at most three, most urgent first, and none if nothing needs attention. The "signals" are the app's own findings; keep those that matter. Also read the health notes for similar signs in different animals that share no tag, and for links between milk, illness, calving, groups and spending. For each:
+concerns: at most three, most urgent first, and none if nothing needs attention. The "signals" are the app's own findings and are already shown to the farmer just above your review: do not repeat them as concerns (you may mention them in the summary). Add only what they do not cover. Read the health notes for similar signs in different animals that share no tag, and for links between milk, illness, calving, groups and spending. For each:
 - title: what it is, naming the animals
 - why: the evidence, in one or two sentences
 - confidence: high only when several different records agree

@@ -18,7 +18,7 @@ const farm = (care = emptyCare(), factor?: (id: string, date: string) => number)
   now: `${TODAY}T08:00:00Z`,
   farmDate: (iso) => iso.slice(0, 10),
 });
-const reminder = (kind: Reminder['kind'], urgency: Reminder['urgency']) => ({ kind, urgency }) as Reminder;
+const reminder = (kind: Reminder['kind'], urgency: Reminder['urgency'], title = '') => ({ kind, urgency, title }) as Reminder;
 const tiles = (input: ReportInput, reminders: Reminder[] = []) => Object.fromEntries(watchTiles(input, farmSignals(input), reminders).map((t) => [t.key, t]));
 
 describe('what Farm check watched', () => {
@@ -32,8 +32,9 @@ describe('what Farm check watched', () => {
 
   it('marks what needs a look or action', () => {
     const care = { ...emptyCare(), health: [health('Nomsa', ago(2), { observations: 'Coughing' }), health('Chanda', ago(1), { observations: 'Coughing' })] };
-    const all = tiles(farm(care, (_, d) => (d === ago(1) ? 0.7 : 1)), [reminder('vaccination', 'overdue'), reminder('vaccination', 'upcoming'), reminder('withdrawal', 'active'), reminder('expected_calving', 'upcoming')]);
-    expect(all.spread).toMatchObject({ status: 'act', value: '1 sign shared' });
+    const all = tiles(farm(care, (_, d) => (d === ago(1) ? 0.7 : 1)), [reminder('outbreak', 'active', '2 animals with coughing or hard breathing'), reminder('vaccination', 'overdue'), reminder('vaccination', 'upcoming'), reminder('withdrawal', 'active'), reminder('expected_calving', 'upcoming')]);
+    // The same warnings Home shows, so the tile and Home never disagree.
+    expect(all.spread).toMatchObject({ status: 'act', value: '1 warning', note: '2 animals with coughing or hard breathing' });
     expect(all.sick).toMatchObject({ status: 'look', value: '2 animals' });
     expect(all.milk.status).toBe('act');
     expect(all.vaccinations).toMatchObject({ status: 'act', value: '1 overdue', note: '1 more due within 30 days' });

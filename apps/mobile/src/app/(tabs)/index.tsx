@@ -131,7 +131,9 @@ export default function Home() {
     reminders.filter((r) => r.urgency === 'overdue' || r.urgency === 'today' || r.urgency === 'upcoming'),
     input.care.vaccinations,
   ).slice(0, 3);
-  const attentionRows = [...attention.entries()].slice(0, 3);
+  // A cow already shown as a Farm check concern is not listed again below it.
+  const flagged = new Set(noticed.slice(0, 2).flatMap((s) => (s.kind === 'animal' ? s.cattleIds : [])));
+  const attentionRows = [...attention.entries()].filter(([id]) => !flagged.has(id)).slice(0, 3);
   const syncWorthShowing = sync.pending > 0 || sync.failed > 0 || sync.state === 'offline' || sync.state === 'attention';
 
   return (

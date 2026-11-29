@@ -154,6 +154,8 @@ export default function Ask() {
   const [messages, setMessages] = useState<Message[]>([]);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const nextId = useRef(1);
+  // Which conversation a reply belongs to: a new chat while one is on its way drops that reply.
+  const chat = useRef(0);
   const { attach, onLayout: measureTop, offset: keyboardOffset } = useKeyboardOffset();
   const ready = !!status?.consented && status.available;
   const canSend = ready && !busy && text.trim().length >= 3;
@@ -163,7 +165,11 @@ export default function Ask() {
     navigation.setOptions({
       headerRight: messages.length
         ? () => (
-            <Pressable accessibilityRole="button" accessibilityLabel="Start a new chat" onPress={() => setMessages([])} hitSlop={8} style={{ minWidth: minTouch - 8, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Start a new chat" onPress={() => {
+                chat.current++;
+                setMessages([]);
+                setBusy(false);
+              }} hitSlop={8} style={{ minWidth: minTouch - 8, height: 36, alignItems: 'center', justifyContent: 'center' }}>
               <MaterialCommunityIcons name="message-plus-outline" size={22} color={t.text} />
             </Pressable>
           )
@@ -180,14 +186,17 @@ export default function Ask() {
     setMessages((all) => [...all, { id: nextId.current++, from: 'farmer', text: question }]);
     setText('');
     setBusy(true);
+    const mine = chat.current;
     try {
       const { digest, refs } = buildDigest(input, currency, signals, Object.values(feedback));
       const reply = await runAi<AskReply>('ask', digest, { question, history });
+      if (mine !== chat.current) return;
       setMessages((all) => [...all, { id: nextId.current++, from: 'farm', reply, refs }]);
     } catch (err) {
+      if (mine !== chat.current) return;
       setMessages((all) => [...all, { id: nextId.current++, from: 'problem', text: aiProblem(err), question }]);
     } finally {
-      setBusy(false);
+      if (mine === chat.current) setBusy(false);
       void refresh();
     }
   }
